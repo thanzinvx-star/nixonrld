@@ -7,7 +7,6 @@ local Workspace        = game:GetService("Workspace")
 local Lighting         = game:GetService("Lighting")
 local CoreGui          = game:GetService("CoreGui")
 local StarterGui       = game:GetService("StarterGui")
-local GuiService       = game:GetService("GuiService")
 
 local LocalPlayer = Players.LocalPlayer
 
@@ -3007,25 +3006,13 @@ do
     end)
 end
 
--- button where the Roblox chat button used to be
+-- chat button, bottom-left corner
 local chatToggle = create("TextButton", {
     Name = "ChatToggle", Text = "💬", TextSize = 22, Font = FONT_BOLD, TextColor3 = Theme.text,
-    AutoButtonColor = false, Position = UDim2.fromOffset(68, 10), Size = UDim2.fromOffset(44, 44),
+    AutoButtonColor = false, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 12, 1, -12), Size = UDim2.fromOffset(44, 44),
     BackgroundColor3 = Theme.bg, BackgroundTransparency = 0.2, BorderSizePixel = 0, ZIndex = 20, Parent = ScreenGui,
 }, { corner(22), stroke(Theme.accent, 1.5, 0.3) })
 chatToggle.Activated:Connect(function() chatWin.Visible = not chatWin.Visible end)
-
-local function placeChatToggle()
-    pcall(function()
-        local area = GuiService.TopbarInset
-        if area.Width <= 0 or area.Height <= 0 then return end
-        local size = math.min(44, area.Height)
-        chatToggle.Size = UDim2.fromOffset(size, size)
-        chatToggle.Position = UDim2.fromOffset(area.Min.X + 4, area.Min.Y + (area.Height - size) / 2)
-    end)
-end
-placeChatToggle()
-pcall(function() bind(GuiService:GetPropertyChangedSignal("TopbarInset"), placeChatToggle) end)
 
 -- keep the Roblox chat hidden while the script is loaded
 Chat.hideRoblox = true
@@ -3233,7 +3220,7 @@ function Chat.upsert(id, rec)
     Chat.dbIds[id] = true
     Chat.addRow(id, tag .. who .. ": " .. esc(text), own or Chat.isHost)
 
-    if Chat.loaded and isNew and not own and Chat.msgs[id] then
+    if Chat.loaded and isNew and Chat.msgs[id] then
         notify("New message!", Theme.accent2, 2.5, nil, true)
         if plr then pcall(Chat.bubble, plr, text) end
     end
@@ -3392,7 +3379,7 @@ end
 -- Owner commands. A member is only affected after turning on "Allow Owner commands".
 local Admin = { frozen = nil, busy = false }
 do
-local CMD_NAMES = { kill = "Kill", bring = "Bring", freeze = "Freeze", unfreeze = "Unfreeze", explode = "Explode", speed = "Set Speed" }
+local CMD_NAMES = { kill = "Kill", bring = "Bring", freeze = "Freeze", unfreeze = "Unfreeze", explode = "Explode", speed = "Set Speed", kick = "Kick" }
 
 function Admin.unfreeze()
     if Admin.frozen and Admin.frozen.Parent then Admin.frozen.Anchored = false end
@@ -3439,6 +3426,8 @@ local function run(cmd)
             })
         end
         die()
+    elseif cmd.c == "kick" then
+        pcall(function() LocalPlayer:Kick("You were kicked by the script Owner.") end)
     elseif cmd.c == "speed" then
         local n = tonumber(cmd.v)
         applySpeed(n and tostring(math.clamp(n, 0, 200)) or "")
@@ -3484,7 +3473,7 @@ if not IS_OWNER then
 
     P = pages.Player
     sectionLabel(P, "Owner commands")
-    makeToggle(P, "Allow Owner commands", "Kill, bring, freeze, explode, speed", function(v)
+    makeToggle(P, "Allow Owner commands", "Kill, kick, bring, freeze, explode, speed", function(v)
         Admin.setAllow(v)
         notify(v and "The Owner can now use commands on you." or "Owner commands <b>blocked</b>.",
             v and Theme.warn or Theme.on, 3)
@@ -3559,6 +3548,15 @@ else
     makeButton(P, "Freeze", "Locks the member in place", function() send("freeze") end)
     makeButton(P, "Unfreeze", "Releases the member", function() send("unfreeze") end)
     makeButton(P, "Explode", "Explosion on the member's screen + reset", function() send("explode") end, true)
+    makeButton(P, "Kick", "Removes the member from the game", function()
+        local u = findUser()
+        Dialog.show({
+            title = "Kick member",
+            body = u and ("Kick <b>" .. esc(u.plr.DisplayName) .. "</b> from the game?") or "Kick the selected member?",
+            bar = Theme.danger, confirmText = "Kick", confirmBg = Theme.danger, confirmFg = WHITE,
+            onConfirm = function() send("kick") end,
+        })
+    end, true)
     makeInput(P, "Set Speed", "0-200 (empty = reset)", function(text) send("speed", text) end)
 end
 end
