@@ -312,7 +312,7 @@ end
 
 local top = create("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 44), Parent = win })
 label({
-    Text = "Rooms: Low Detailed", Font = FONT_BLACK, TextSize = 22, TextColor3 = Theme.accent,
+    Text = "RLD", Font = FONT_BLACK, TextSize = 22, TextColor3 = Theme.accent,
     Position = UDim2.new(0, 16, 0, 0), Size = UDim2.new(0, 90, 1, 0), Parent = top,
 })
 
@@ -1200,6 +1200,7 @@ CloseBtn.Activated:Connect(specClose)
 end
 
 local AlertOn = false
+local DespawnAlertOn = false
 local ALERT_VARIANT = {}
 do
 local function regVariant(list, suffix)
@@ -1301,25 +1302,29 @@ local function dismissAlert(a, instant)
     task.delay(0.35, function() if a.wrap.Parent then a.wrap:Destroy() end end)
 end
 
-alertNotify = function(entity, suffix)
-    local color = entityColor(entity)
+alertNotify = function(entity, suffix, gone) -- gone = what was saved of a despawned entity
+    local color = gone and gone.color or entityColor(entity)
+    local kind = gone and "despawn" or "spawn"
+    local height = gone and 64 or 84
     local accent = isDark(color) and WHITE or color
 
-    -- only one alert at a time: a new one replaces the current one right away
-    while #activeAlerts >= 1 do dismissAlert(activeAlerts[1], true) end
+    -- a new alert replaces the one of the same kind, so a despawn never hides a spawn warning
+    for i = #activeAlerts, 1, -1 do
+        if activeAlerts[i].kind == kind then dismissAlert(activeAlerts[i], true) end
+    end
 
     alertN += 1
     local wrap = create("Frame", {
-        Size = UDim2.new(1, 0, 0, 84), BackgroundTransparency = 1,
+        Size = UDim2.new(1, 0, 0, height), BackgroundTransparency = 1,
         LayoutOrder = alertN, ZIndex = 30, Parent = AlertHolder,
     })
     local card = create("CanvasGroup", {
-        Size = UDim2.new(1, 0, 0, 84), BackgroundColor3 = Theme.header, GroupTransparency = 1,
+        Size = UDim2.new(1, 0, 0, height), BackgroundColor3 = Theme.header, GroupTransparency = 1,
         ZIndex = 31, Parent = wrap,
     }, { corner(14) })
     -- border on its own frame (outside the CanvasGroup) so the corners stay clean
     local ring = create("Frame", {
-        Size = UDim2.new(1, 0, 0, 84), BackgroundTransparency = 1, BorderSizePixel = 0,
+        Size = UDim2.new(1, 0, 0, height), BackgroundTransparency = 1, BorderSizePixel = 0,
         ZIndex = 33, Parent = wrap,
     }, { corner(14) })
     local ringStroke = create("UIStroke", {
@@ -1349,11 +1354,28 @@ alertNotify = function(entity, suffix)
     }, { pill() })
     local bar = create("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = accent, BorderSizePixel = 0, Parent = track }, { pill() })
 
-    local a = { wrap = wrap, card = card, ringStroke = ringStroke, dead = false }
+    local a = { wrap = wrap, card = card, ringStroke = ringStroke, dead = false, kind = kind }
     table.insert(activeAlerts, a)
+
+    if gone then
+        -- one line: {picture} {name} despawned.
+        descLbl.Visible = false
+        nameLbl.Text = "<b>" .. richName(entity.Name, color) .. "</b> despawned."
+        nameLbl.Position = UDim2.fromOffset(12, 0)
+        nameLbl.Size = UDim2.new(1, -24, 1, -6)
+        local src = gone.image
+        if src then
+            img.Image, img.ImageRectOffset, img.ImageRectSize = src.Image, src.Offset, src.Size
+            img.Size = UDim2.fromOffset(44, 44)
+            img.Visible = true
+            nameLbl.Position = UDim2.fromOffset(64, 0)
+            nameLbl.Size = UDim2.new(1, -74, 1, -6)
+        end
+    end
 
     -- the picture may load a moment after the entity spawns: retry for a bit
     task.spawn(function()
+        if gone then return end
         local t0 = os.clock()
         while not a.dead and os.clock() - t0 < 2 do
             local ok, src = pcall(findEntityImage, entity)
@@ -1418,7 +1440,28 @@ local function onEntitySpawned(entity)
     end)
 end
 
+local seenInfo = setmetatable({}, { __mode = "k" })
+
+local function rememberEntity(entity)
+    local info = seenInfo[entity]
+    if not info then
+        info = { lastTry = 0 }
+        seenInfo[entity] = info
+    end
+    info.color = entityColor(entity)
+    if not info.image and os.clock() - info.lastTry > 0.5 then
+        info.lastTry = os.clock()
+        local ok, src = pcall(findEntityImage, entity)
+        if ok and src then info.image = src end
+    end
+end
+
 local function onEntityRemoved(entity)
+    local info = seenInfo[entity]
+    seenInfo[entity] = nil
+    if DespawnAlertOn and not isAlertIgnored(entity.Name) then
+        task.spawn(alertNotify, entity, nil, info or { color = Theme.text })
+    end
     if not isAlertIgnored(entity.Name) then TrackerEvents.despawned = entity.Name end
     if Spec.active and Spec.entity == entity then specStep(1) end
 end
@@ -1431,6 +1474,7 @@ do
                 local current = {}
                 for _, entity in ipairs(getEntities()) do
                     current[entity] = true
+                    if not isAlertIgnored(entity.Name) then pcall(rememberEntity, entity) end
                     if not known[entity] then
                         known[entity] = true
                         if not firstPass then onEntitySpawned(entity) end
@@ -2633,6 +2677,7 @@ local setEspStat = makeStat(P, "Tracking")
 
 sectionLabel(P, "Alerts")
 makeToggle(P, "Alert Entities", "Notify when an entity spawns", setAlert)
+makeToggle(P, "Alert Despawned Entities", "Notify when an entity is gone", function(v) DespawnAlertOn = v end)
 
 sectionLabel(P, "Auto Hide")
 Blk.hide = makeToggle(P, "Auto-Hide from entity", "Sidesteps lethal entities, G-159 on spawn", function(v)
@@ -3156,7 +3201,7 @@ function Chat.upsert(id, rec)
 
     local own = uid == LocalPlayer.UserId
     local isOwner = plr ~= nil and plr.Name == Chat.HOST
-    local tag = isOwner and '<font color="#FFD966"><b>👑 Owner</b></font>  ' or '<font color="#9EA3B8">👤 Member</font>  '
+    local tag = isOwner and '<b>👑 <font color="#FF4D4D">O</font><font color="#FFD93D">w</font><font color="#4DDB6E">n</font><font color="#4DA6FF">e</font><font color="#B26BFF">r</font></b>  ' or '<font color="#9EA3B8">👤 Member</font>  '
     local who = "<b>" .. esc(name) .. "</b>"
     if isOwner then who = '<font color="#BFFF00">' .. who .. "</font>" end -- lime
 
