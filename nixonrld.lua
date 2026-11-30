@@ -1200,7 +1200,6 @@ CloseBtn.Activated:Connect(specClose)
 end
 
 local AlertOn = false
-local DespawnAlertOn = false
 local ALERT_VARIANT = {}
 do
 local function regVariant(list, suffix)
@@ -1219,8 +1218,6 @@ regVariant({
 
 regVariant({ "A-185" }, " spawned, hide on a GREY locker or a table!")
 end
-
-local TrackerEvents = { spawned = "—", despawned = "—" }
 
 -- Centered alert card with the entity picture (RushNew.MonsterGui)
 local alertNotify
@@ -1302,15 +1299,14 @@ local function dismissAlert(a, instant)
     task.delay(0.35, function() if a.wrap.Parent then a.wrap:Destroy() end end)
 end
 
-alertNotify = function(entity, suffix, gone) -- gone = what was saved of a despawned entity
-    local color = gone and gone.color or entityColor(entity)
-    local kind = gone and "despawn" or "spawn"
-    local height = gone and 64 or 84
+alertNotify = function(entity, suffix)
+    local color = entityColor(entity)
+    local height = 84
     local accent = isDark(color) and WHITE or color
 
-    -- a new alert replaces the one of the same kind, so a despawn never hides a spawn warning
+    -- A new spawn alert replaces the previous spawn alert.
     for i = #activeAlerts, 1, -1 do
-        if activeAlerts[i].kind == kind then dismissAlert(activeAlerts[i], true) end
+        dismissAlert(activeAlerts[i], true)
     end
 
     alertN += 1
@@ -1354,28 +1350,11 @@ alertNotify = function(entity, suffix, gone) -- gone = what was saved of a despa
     }, { pill() })
     local bar = create("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = accent, BorderSizePixel = 0, Parent = track }, { pill() })
 
-    local a = { wrap = wrap, card = card, ringStroke = ringStroke, dead = false, kind = kind }
+    local a = { wrap = wrap, card = card, ringStroke = ringStroke, dead = false }
     table.insert(activeAlerts, a)
-
-    if gone then
-        -- one line: {picture} {name} despawned.
-        descLbl.Visible = false
-        nameLbl.Text = "<b>" .. richName(entity.Name, color) .. "</b> despawned."
-        nameLbl.Position = UDim2.fromOffset(12, 0)
-        nameLbl.Size = UDim2.new(1, -24, 1, -6)
-        local src = gone.image
-        if src then
-            img.Image, img.ImageRectOffset, img.ImageRectSize = src.Image, src.Offset, src.Size
-            img.Size = UDim2.fromOffset(44, 44)
-            img.Visible = true
-            nameLbl.Position = UDim2.fromOffset(64, 0)
-            nameLbl.Size = UDim2.new(1, -74, 1, -6)
-        end
-    end
 
     -- the picture may load a moment after the entity spawns: retry for a bit
     task.spawn(function()
-        if gone then return end
         local t0 = os.clock()
         while not a.dead and os.clock() - t0 < 2 do
             local ok, src = pcall(findEntityImage, entity)
@@ -1424,7 +1403,6 @@ end
 
 local function onEntitySpawned(entity)
     if isAlertIgnored(entity.Name) then return end
-    TrackerEvents.spawned = entity.Name
 
     local key = normalizeName(entity.Name)
     if key == "g-100" then
@@ -1440,29 +1418,7 @@ local function onEntitySpawned(entity)
     end)
 end
 
-local seenInfo = setmetatable({}, { __mode = "k" })
-
-local function rememberEntity(entity)
-    local info = seenInfo[entity]
-    if not info then
-        info = { lastTry = 0 }
-        seenInfo[entity] = info
-    end
-    info.color = entityColor(entity)
-    if not info.image and os.clock() - info.lastTry > 0.5 then
-        info.lastTry = os.clock()
-        local ok, src = pcall(findEntityImage, entity)
-        if ok and src then info.image = src end
-    end
-end
-
 local function onEntityRemoved(entity)
-    local info = seenInfo[entity]
-    seenInfo[entity] = nil
-    if DespawnAlertOn and not isAlertIgnored(entity.Name) then
-        task.spawn(alertNotify, entity, nil, info or { color = Theme.text })
-    end
-    if not isAlertIgnored(entity.Name) then TrackerEvents.despawned = entity.Name end
     if Spec.active and Spec.entity == entity then specStep(1) end
 end
 
@@ -1474,7 +1430,6 @@ do
                 local current = {}
                 for _, entity in ipairs(getEntities()) do
                     current[entity] = true
-                    if not isAlertIgnored(entity.Name) then pcall(rememberEntity, entity) end
                     if not known[entity] then
                         known[entity] = true
                         if not firstPass then onEntitySpawned(entity) end
@@ -2677,7 +2632,6 @@ local setEspStat = makeStat(P, "Tracking")
 
 sectionLabel(P, "Alerts")
 makeToggle(P, "Alert Entities", "Notify when an entity spawns", setAlert)
-makeToggle(P, "Alert Despawned Entities", "Notify when an entity is gone", function(v) DespawnAlertOn = v end)
 
 sectionLabel(P, "Auto Hide")
 Blk.hide = makeToggle(P, "Auto-Hide from entity", "Sidesteps lethal entities, G-159 on spawn", function(v)
@@ -3827,3 +3781,5 @@ ScreenGui.Destroying:Connect(function()
 end)
 
 notify("<b>" .. SCRIPT_NAME .. "</b> loaded.", Theme.on, 2.5)
+
+
