@@ -15,8 +15,8 @@ local BLOCKED_USERS = { ["shxdowlessxo"] = true }
 local IS_BLOCKED = BLOCKED_USERS[string.lower(LocalPlayer.Name)] == true
 local Blk = {} -- holds the blocked toggles so they can be reset
 
-local GUI_NAME = "wtrald_ui"
-local SCRIPT_NAME = "WTRALD v.1.5"
+local GUI_NAME = "rld_ui"
+local SCRIPT_NAME = "RLD v.1.5"
 local OWNER_NAME = "Web_Julio9"
 local IS_OWNER = LocalPlayer.Name == OWNER_NAME
 
@@ -121,24 +121,24 @@ end
 local RETRY_AFTER = 0.3
 
 local Theme = {
-    bg      = Color3.fromRGB(17, 18, 22),
-    header  = Color3.fromRGB(24, 26, 32),
-    card    = Color3.fromRGB(31, 33, 41),
-    cardHi  = Color3.fromRGB(44, 47, 58),
-    stroke  = Color3.fromRGB(58, 62, 75),
-    text    = Color3.fromRGB(238, 240, 245),
-    sub     = Color3.fromRGB(150, 156, 172),
-    accent  = Color3.fromRGB(66, 126, 245),
-    accent2 = Color3.fromRGB(122, 170, 255),
+    bg      = Color3.fromRGB(12, 12, 18),
+    header  = Color3.fromRGB(18, 19, 27),
+    card    = Color3.fromRGB(24, 25, 36),
+    cardHi  = Color3.fromRGB(37, 38, 54),
+    stroke  = Color3.fromRGB(50, 51, 72),
+    text    = Color3.fromRGB(242, 242, 250),
+    sub     = Color3.fromRGB(143, 145, 170),
+    accent  = Color3.fromRGB(122, 98, 255),
+    accent2 = Color3.fromRGB(171, 156, 255),
     accentText = Color3.fromRGB(255, 255, 255),
-    on      = Color3.fromRGB(63, 190, 122),
-    off     = Color3.fromRGB(44, 47, 58),
-    danger  = Color3.fromRGB(224, 76, 80),
-    warn    = Color3.fromRGB(235, 181, 72),
+    on      = Color3.fromRGB(64, 206, 142),
+    off     = Color3.fromRGB(37, 38, 54),
+    danger  = Color3.fromRGB(240, 84, 108),
+    warn    = Color3.fromRGB(247, 190, 85),
 }
 
 do
-local OLD_NAMES = { GUI_NAME, "wtrald_ui_beta" }
+local OLD_NAMES = { GUI_NAME, "wtrald_ui", "wtrald_ui_beta" }
 for _, getParent in ipairs({
     function() return (gethui and gethui()) or CoreGui end,
     function() return LocalPlayer:FindFirstChildOfClass("PlayerGui") end,
@@ -176,7 +176,13 @@ local function create(class, props, children)
     local o = Instance.new(class)
     local parent
     for k, v in pairs(props or {}) do
-        if k == "Parent" then parent = v else o[k] = v end
+        if k == "Parent" then
+            parent = v
+        elseif k == "Font" and typeof(v) == "Font" then
+            o.FontFace = v
+        else
+            o[k] = v
+        end
     end
     for _, c in ipairs(children or {}) do c.Parent = o end
     if parent then o.Parent = parent end
@@ -197,10 +203,12 @@ local function tween(obj, t, props, style, dir)
     return tw
 end
 
+local MONTSERRAT = "rbxasset://fonts/families/Montserrat.json"
 local FONT_MED   = Enum.Font.BuilderSansMedium
 local FONT_BOLD  = Enum.Font.BuilderSansBold
 local FONT_BLACK = Enum.Font.BuilderSansExtraBold
 local FONT_MONO  = Enum.Font.BuilderSansMedium
+local FONT_TITLE = Font.new(MONTSERRAT, Enum.FontWeight.ExtraBold)
 
 local function label(props)
     props.BackgroundTransparency = 1
@@ -209,6 +217,22 @@ local function label(props)
     props.TextXAlignment = props.TextXAlignment or Enum.TextXAlignment.Left
     return create("TextLabel", props)
 end
+
+-- original line icons drawn with frames (18 x 18 grid)
+-- dot = { x, y, w, h, radius, rotation } (filled), ring = same but outline only
+local ICON_SHAPES = {
+    door   = { ring = { { 9, 9, 11, 15, 2 } }, dot = { { 12, 9.5, 2.4, 2.4, 2 }, { 9, 17, 16, 1.6, 1 } } },
+    eye    = { ring = { { 9, 9, 16, 10, 5 } }, dot = { { 9, 9, 5, 5, 3 } } },
+    radar  = { ring = { { 9, 9, 16, 16, 8 }, { 9, 9, 8, 8, 4 } }, dot = { { 9, 9, 3, 3, 2 }, { 12, 6, 8, 1.6, 1, -45 } } },
+    bag    = { ring = { { 9, 11, 14, 11, 3 }, { 9, 4.5, 7, 6, 3 } }, dot = { { 9, 10, 6, 1.6, 1 } } },
+    user   = { ring = { { 9, 5, 7, 7, 4 }, { 9, 14, 13, 6, 3 } }, dot = {} },
+    pad    = { ring = { { 9, 9.5, 17, 11, 5 } },
+        dot = { { 5.5, 9.5, 5, 1.6, 1 }, { 5.5, 9.5, 1.6, 5, 1 }, { 12, 8, 2.4, 2.4, 2 }, { 13.5, 11, 2.4, 2.4, 2 } } },
+    crown  = { ring = {}, dot = { { 9, 14, 14, 2.6, 1 }, { 3.6, 8.5, 2, 8, 1, -22 }, { 9, 7.5, 2, 10, 1 },
+        { 14.4, 8.5, 2, 8, 1, 22 }, { 9, 3, 3.4, 3.4, 2 }, { 2, 4.5, 3, 3, 2 }, { 16, 4.5, 3, 3, 2 } } },
+    chat   = { ring = { { 9, 8, 16, 12, 4 } }, dot = { { 5.5, 8, 2, 2, 1 }, { 9, 8, 2, 2, 1 }, { 12.5, 8, 2, 2, 1 }, { 5.5, 15, 5, 1.8, 1, -40 } } },
+    window = { ring = { { 9, 9, 16, 14, 3 } }, dot = { { 9, 6, 14, 1.6, 1 }, { 5, 4, 1.6, 1.6, 1 } } },
+}
 
 -- vector icons drawn with frames (no text glyphs)
 local function makeIcon(kind, parent, size, color)
@@ -224,7 +248,20 @@ local function makeIcon(kind, parent, size, color)
             BorderSizePixel = 0, Parent = box,
         }, { pill() })
     end
-    if kind == "close" then
+    local shapes = ICON_SHAPES[kind]
+    if shapes then
+        local k = size / 18
+        for _, group in ipairs({ "ring", "dot" }) do
+            for _, s in ipairs(shapes[group]) do
+                local f = create("Frame", {
+                    AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(s[1] * k, s[2] * k),
+                    Size = UDim2.fromOffset(s[3] * k, s[4] * k), Rotation = s[6] or 0, BackgroundColor3 = color,
+                    BackgroundTransparency = group == "ring" and 1 or 0, BorderSizePixel = 0, Parent = box,
+                }, { corner(s[5] * k) })
+                if group == "ring" then stroke(color, 1.6 * k, 0).Parent = f end
+            end
+        end
+    elseif kind == "close" then
         bar(0.9, t, 45, 0.5, 0.5)
         bar(0.9, t, -45, 0.5, 0.5)
     elseif kind == "minus" then
@@ -252,7 +289,11 @@ end
 
 local function tintIcon(icon, color)
     for _, c in ipairs(icon:GetChildren()) do
-        if c:IsA("Frame") then c.BackgroundColor3 = color end
+        if c:IsA("Frame") then
+            c.BackgroundColor3 = color
+            local outline = c:FindFirstChildOfClass("UIStroke")
+            if outline then outline.Color = color end
+        end
     end
 end
 
@@ -290,39 +331,98 @@ local ESPFolder = create("Folder", { Name = GUI_NAME .. "_ESP" })
 mount(ESPFolder)
 
 local win = create("Frame", {
-    Name = "Window", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
-    Size = UDim2.fromOffset(560, 360), BackgroundColor3 = Theme.bg, BorderSizePixel = 0, Active = true,
+    Name = "Window", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, 26),
+    Size = UDim2.fromOffset(600, 400), BackgroundColor3 = Theme.bg, BorderSizePixel = 0, Active = true,
     Parent = ScreenGui,
-}, {
-    corner(20),
-})
-stroke(Theme.stroke, 1.5, 0).Parent = win
+}, { corner(18) })
+stroke(Theme.stroke, 1.2, 0).Parent = win
 
 local uiScale = create("UIScale", { Parent = win })
 local function fitScale()
     local cam = Workspace.CurrentCamera
     if not cam then return 1 end
     local v = cam.ViewportSize
-    return math.clamp(math.min(v.X / 610, v.Y / 410), 0.5, 1.15)
+    -- leave room for the buttons at the top of the screen
+    return math.clamp(math.min(v.X / 620, (v.Y - 62) / 408), 0.5, 1.15)
 end
 uiScale.Scale = fitScale()
 if Workspace.CurrentCamera then
     bind(Workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"), function() uiScale.Scale = fitScale() end)
 end
 
-local top = create("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 44), Parent = win })
-label({
-    Text = "RLD", Font = FONT_BLACK, TextSize = 22, TextColor3 = Theme.accent,
-    Position = UDim2.new(0, 16, 0, 0), Size = UDim2.new(0, 90, 1, 0), Parent = top,
+-- sidebar panel with the brand and the user card
+local sidebar = create("Frame", {
+    Size = UDim2.new(0, 156, 1, -16), Position = UDim2.fromOffset(8, 8), BackgroundColor3 = Theme.header,
+    BorderSizePixel = 0, Active = true, Parent = win,
+}, { corner(14), stroke(Theme.stroke, 1, 0.45) })
+do
+    local mark = create("Frame", {
+        Position = UDim2.fromOffset(12, 12), Size = UDim2.fromOffset(30, 30), BackgroundColor3 = Theme.accent,
+        BorderSizePixel = 0, Parent = sidebar,
+    }, { corner(9) })
+    label({
+        Text = "🤠", Font = FONT_TITLE, TextSize = 17, TextColor3 = WHITE, TextXAlignment = Enum.TextXAlignment.Center,
+        Size = UDim2.fromScale(1, 1), Parent = mark,
+    })
+    label({
+        Text = "RLD in big 26 💀💀", Font = FONT_TITLE, TextSize = 14, Position = UDim2.fromOffset(50, 11),
+        Size = UDim2.new(1, -54, 0, 18), Parent = sidebar,
+    })
+    label({
+        Text = "version IDK 💀💀", TextSize = 11, TextColor3 = Theme.sub, Position = UDim2.fromOffset(50, 28),
+        Size = UDim2.new(1, -54, 0, 14), Parent = sidebar,
+    })
+
+    local userCard = create("Frame", {
+        AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 8, 1, -8), Size = UDim2.new(1, -16, 0, 44),
+        BackgroundColor3 = Theme.card, BorderSizePixel = 0, Parent = sidebar,
+    }, { corner(11) })
+    create("ImageLabel", {
+        Image = "rbxthumb://type=AvatarHeadShot&id=" .. tostring(LocalPlayer.UserId) .. "&w=150&h=150",
+        Position = UDim2.fromOffset(7, 7), Size = UDim2.fromOffset(30, 30), BackgroundColor3 = Theme.cardHi,
+        BorderSizePixel = 0, Parent = userCard,
+    }, { pill(), stroke(Theme.accent, 1.2, 0.2) })
+    label({
+        Text = LocalPlayer.DisplayName, TextSize = 12, Font = FONT_BOLD, TextTruncate = Enum.TextTruncate.AtEnd,
+        Position = UDim2.fromOffset(44, 7), Size = UDim2.new(1, -48, 0, 15), Parent = userCard,
+    })
+    label({
+        Text = IS_OWNER and "Owner" or "Member", TextSize = 11, TextColor3 = IS_OWNER and Theme.warn or Theme.sub,
+        Position = UDim2.fromOffset(44, 22), Size = UDim2.new(1, -48, 0, 14), Parent = userCard,
+    })
+end
+
+local pageTitle = label({
+    Text = "", Font = FONT_TITLE, TextSize = 19, Position = UDim2.fromOffset(180, 12),
+    Size = UDim2.new(1, -196, 0, 22), Parent = win,
 })
+local pageHint = label({
+    Text = "", TextSize = 12, TextColor3 = Theme.sub, Position = UDim2.fromOffset(180, 34),
+    Size = UDim2.new(1, -196, 0, 16), Parent = win,
+})
+create("Frame", {
+    Position = UDim2.fromOffset(180, 56), Size = UDim2.new(1, -192, 0, 1), BackgroundColor3 = Theme.stroke,
+    BackgroundTransparency = 0.3, BorderSizePixel = 0, Parent = win,
+})
+local PAGE_HINTS = {
+    Doors = "Doors, hiding and alerts", ESP = "See entities and players", Tracker = "Live entity map",
+    Items = "Teleport to items", Player = "Movement and script options", Modes = "Gamemode shortcuts",
+    Admin = "Commands for members who allowed them",
+}
 
 do
     local dragging, dragStart, startPos
-    bind(top.InputBegan, function(i)
+    local function begin(i)
         if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
             dragging, dragStart, startPos = true, i.Position, win.Position
         end
-    end)
+    end
+    local top = create("Frame", {
+        BackgroundTransparency = 1, Position = UDim2.fromOffset(164, 0), Size = UDim2.new(1, -164, 0, 56),
+        Active = true, Parent = win,
+    })
+    bind(top.InputBegan, begin)
+    bind(sidebar.InputBegan, begin)
     bind(UserInputService.InputChanged, function(i)
         if dragging and (i.UserInputType == Enum.UserInputType.MouseMovement or i.UserInputType == Enum.UserInputType.Touch) then
             local d = (i.Position - dragStart) / uiScale.Scale
@@ -334,34 +434,43 @@ do
     end)
 end
 
+-- top-centre dock: [Show UI / Hide UI] [Chat]
 local topBar = create("Frame", {
-    Name = "TopButtons", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 10),
-    Size = UDim2.fromOffset(240, 36), BackgroundTransparency = 1, ZIndex = 20, Parent = ScreenGui,
+    Name = "TopButtons", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 8),
+    Size = UDim2.fromOffset(236, 42), BackgroundColor3 = Theme.bg, BorderSizePixel = 0, ZIndex = 20, Parent = ScreenGui,
 }, {
+    corner(14), stroke(Theme.stroke, 1.2, 0),
     create("UIListLayout", {
         FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center,
-        Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder,
+        VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder,
     }),
 })
-local function topButton(text, order)
+local function topButton(text, order, icon)
     local b = create("TextButton", {
-        Text = text, TextSize = 15, Font = FONT_BOLD, TextColor3 = Theme.text, AutoButtonColor = false,
-        Size = UDim2.fromOffset(112, 36), BackgroundColor3 = Theme.header, BorderSizePixel = 0,
-        LayoutOrder = order, Parent = topBar,
-    }, { corner(10), stroke(Theme.stroke, 1.2, 0) })
+        Text = "", AutoButtonColor = false, Size = UDim2.fromOffset(110, 32), BackgroundColor3 = Theme.card,
+        BorderSizePixel = 0, LayoutOrder = order, Parent = topBar,
+    }, { corner(10) })
+    local holder = create("Frame", {
+        Position = UDim2.fromOffset(9, 7), Size = UDim2.fromOffset(18, 18), BackgroundTransparency = 1, Parent = b,
+    })
+    makeIcon(icon, holder, 18, Theme.accent2)
+    local text_ = label({
+        Text = text, TextSize = 13, Font = FONT_BOLD, TextXAlignment = Enum.TextXAlignment.Center,
+        Position = UDim2.fromOffset(28, 0), Size = UDim2.new(1, -32, 1, 0), Parent = b,
+    })
     b.MouseEnter:Connect(function() tween(b, 0.15, { BackgroundColor3 = Theme.cardHi }) end)
-    b.MouseLeave:Connect(function() tween(b, 0.15, { BackgroundColor3 = Theme.header }) end)
-    return b
+    b.MouseLeave:Connect(function() tween(b, 0.15, { BackgroundColor3 = Theme.card }) end)
+    return b, text_
 end
-local uiBtn = topButton("Hide UI", 1)
+local uiBtn, uiText = topButton("Hide UI", 1, "window")
 
 local function setOpen(v)
     win.Visible = v
-    uiBtn.Text = v and "Hide UI" or "Show UI"
+    uiText.Text = v and "Hide UI" or "Show UI"
     if v then
         local s = fitScale()
-        uiScale.Scale = s * 0.88
-        tween(uiScale, 0.25, { Scale = s })
+        uiScale.Scale = s * 0.9
+        tween(uiScale, 0.25, { Scale = s }, Enum.EasingStyle.Back)
     end
 end
 uiBtn.Activated:Connect(function() setOpen(not win.Visible) end)
@@ -380,23 +489,32 @@ local function selectTab(name)
     for n, p in pairs(pages) do p.Visible = (n == name) end
     for n, t in pairs(tabBtns) do
         local on = n == name
-        tween(t.b, 0.2, { BackgroundColor3 = on and Theme.accent or Theme.card, TextColor3 = on and WHITE or Theme.sub })
+        tween(t.b, 0.2, { BackgroundTransparency = on and 0 or 1 })
+        tween(t.text, 0.2, { TextColor3 = on and Theme.text or Theme.sub })
+        tween(t.mark, 0.25, { Size = UDim2.fromOffset(3, on and 18 or 0) }, Enum.EasingStyle.Back)
+        tintIcon(t.icon, on and Theme.accent2 or Theme.sub)
+    end
+    pageTitle.Text, pageHint.Text = name, PAGE_HINTS[name] or ""
+    local page = pages[name]
+    if page then
+        page.Position = UDim2.fromOffset(0, 10)
+        tween(page, 0.25, { Position = UDim2.fromOffset(0, 0) }, Enum.EasingStyle.Quint)
     end
 end
 
 do
 local side = create("Frame", {
-    BackgroundTransparency = 1, Position = UDim2.new(0, 10, 0, 48), Size = UDim2.new(0, 128, 1, -58), Parent = win,
-}, { create("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }) })
+    BackgroundTransparency = 1, Position = UDim2.fromOffset(8, 54), Size = UDim2.new(1, -16, 1, -112), Parent = sidebar,
+}, { create("UIListLayout", { Padding = UDim.new(0, 2), SortOrder = Enum.SortOrder.LayoutOrder }) })
 
 local content = create("Frame", {
-    BackgroundTransparency = 1, Position = UDim2.new(0, 146, 0, 48), Size = UDim2.new(1, -156, 1, -58),
+    BackgroundTransparency = 1, Position = UDim2.fromOffset(180, 66), Size = UDim2.new(1, -188, 1, -76),
     ClipsDescendants = true, Parent = win,
 })
 
 local TAB_NAMES = { "Doors", "ESP", "Tracker", "Items", "Player", "Modes" }
 if IS_OWNER then table.insert(TAB_NAMES, "Admin") end
-local TAB_ICONS = { Doors = "🚪", ESP = "👁", Tracker = "📡", Items = "🎒", Player = "👤", Modes = "🎮", Admin = "👑" }
+local TAB_ICONS = { Doors = "door", ESP = "eye", Tracker = "radar", Items = "bag", Player = "user", Modes = "pad", Admin = "crown" }
 
 for i, name in ipairs(TAB_NAMES) do
     local page = create("ScrollingFrame", {
@@ -405,26 +523,46 @@ for i, name in ipairs(TAB_NAMES) do
         AutomaticCanvasSize = Enum.AutomaticSize.Y, Visible = false, Parent = content,
     }, {
         create("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }),
-        create("UIPadding", { PaddingTop = UDim.new(0, 2), PaddingBottom = UDim.new(0, 8), PaddingRight = UDim.new(0, 8) }),
+        create("UIPadding", {
+            PaddingTop = UDim.new(0, 2), PaddingBottom = UDim.new(0, 8),
+            PaddingLeft = UDim.new(0, 2), PaddingRight = UDim.new(0, 9),
+        }),
     })
     pages[name] = page
     local b = create("TextButton", {
-        Text = TAB_ICONS[name] .. "  " .. name, Font = FONT_BOLD, TextSize = 12, TextColor3 = Theme.sub,
-        BackgroundColor3 = Theme.card, AutoButtonColor = false, Size = UDim2.new(1, 0, 0, 34), BorderSizePixel = 0,
-        LayoutOrder = i, TextXAlignment = Enum.TextXAlignment.Left, Parent = side,
-    }, { corner(10), create("UIPadding", { PaddingLeft = UDim.new(0, 12) }) })
-    tabBtns[name] = { b = b }
+        Text = "", BackgroundColor3 = Theme.cardHi, BackgroundTransparency = 1, AutoButtonColor = false,
+        Size = UDim2.new(1, 0, 0, 36), BorderSizePixel = 0, LayoutOrder = i, Parent = side,
+    }, { corner(10) })
+    local mark = create("Frame", {
+        AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 2, 0.5, 0), Size = UDim2.fromOffset(3, 0),
+        BackgroundColor3 = Theme.accent, BorderSizePixel = 0, Parent = b,
+    }, { pill() })
+    local holder = create("Frame", {
+        Position = UDim2.fromOffset(12, 9), Size = UDim2.fromOffset(18, 18), BackgroundTransparency = 1, Parent = b,
+    })
+    local icon = makeIcon(TAB_ICONS[name], holder, 18, Theme.sub)
+    local text = label({
+        Text = name, Font = FONT_BOLD, TextSize = 13, TextColor3 = Theme.sub,
+        Position = UDim2.fromOffset(40, 0), Size = UDim2.new(1, -44, 1, 0), Parent = b,
+    })
+    tabBtns[name] = { b = b, mark = mark, icon = icon, text = text }
     b.MouseButton1Click:Connect(function() selectTab(name) end)
 end
 
 end
 
 local function sectionLabel(page, text)
-    local l = label({
-        Text = string.upper(text), TextSize = 11, Font = FONT_BOLD, TextColor3 = Theme.accent2,
-        Size = UDim2.new(1, 0, 0, 20), LayoutOrder = nextOrder(page), Parent = page,
+    local holder = create("Frame", {
+        Size = UDim2.new(1, 0, 0, 22), BackgroundTransparency = 1, LayoutOrder = nextOrder(page), Parent = page,
     })
-    return l
+    create("Frame", {
+        Position = UDim2.fromOffset(2, 7), Size = UDim2.fromOffset(3, 11), BackgroundColor3 = Theme.accent,
+        BorderSizePixel = 0, Parent = holder,
+    }, { pill() })
+    return label({
+        Text = string.upper(text), TextSize = 10, Font = FONT_TITLE, TextColor3 = Theme.accent2,
+        Position = UDim2.fromOffset(12, 3), Size = UDim2.new(1, -12, 1, -3), Parent = holder,
+    })
 end
 
 local function baseRow(page, h)
@@ -471,13 +609,13 @@ local function makeToggle(page, title, sub, onChange)
     local row, rowStroke = baseRow(page, 52)
     rowTexts(row, title, sub, 56)
     local sw = create("Frame", {
-        Size = UDim2.fromOffset(42, 22), AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -12, 0.5, 0),
+        Size = UDim2.fromOffset(46, 25), AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -12, 0.5, 0),
         BackgroundColor3 = Theme.cardHi, BorderSizePixel = 0, Parent = row,
-    }, { corner(11) })
+    }, { pill() })
     local knob = create("Frame", {
-        Size = UDim2.fromOffset(16, 16), AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 3, 0.5, 0),
+        Size = UDim2.fromOffset(19, 19), AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 3, 0.5, 0),
         BackgroundColor3 = WHITE, BorderSizePixel = 0, Parent = sw,
-    }, { corner(8) })
+    }, { pill() })
     local btn = overlayButton(row)
     pressFx(btn,
         function() tween(row, 0.1, { BackgroundColor3 = Theme.cardHi }) end,
@@ -487,7 +625,7 @@ local function makeToggle(page, title, sub, onChange)
     local function set(v, silent)
         state = v
         tween(sw, 0.18, { BackgroundColor3 = v and Theme.accent or Theme.cardHi })
-        tween(knob, 0.18, { Position = v and UDim2.new(1, -19, 0.5, 0) or UDim2.new(0, 3, 0.5, 0) })
+        tween(knob, 0.18, { Position = v and UDim2.new(1, -22, 0.5, 0) or UDim2.new(0, 3, 0.5, 0) })
         tween(rowStroke, 0.3, { Color = v and Theme.accent or Theme.stroke, Transparency = v and 0.35 or 0.55 })
         if not silent and onChange then task.spawn(onChange, v) end
     end
@@ -503,7 +641,12 @@ local function makeButton(page, title, sub, onClick, danger, rich)
         BackgroundTransparency = 1, AnchorPoint = Vector2.new(1, 0.5),
         Position = UDim2.new(1, -14, 0.5, 0), Size = UDim2.fromOffset(16, 22), Parent = row,
     })
-    local chevIcon = makeIcon("chevronRight", chev, 14, Theme.sub)
+    create("Frame", {
+        AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(26, 26),
+        BackgroundColor3 = danger and Color3.fromRGB(56, 27, 38) or Theme.cardHi, BorderSizePixel = 0, Parent = chev,
+    }, { corner(8) })
+    local chevIcon = makeIcon("chevronRight", chev, 11, Theme.sub)
+    chevIcon.ZIndex = 2
     local btn = overlayButton(row)
     pressFx(btn,
         function()
@@ -613,19 +756,20 @@ local function makeInput(page, title, placeholder, onSubmit)
 end
 
 local notify
+local CornerHolder
 
 do
 local ToastHolder = create("Frame", {
-    Name = "Toasts", ZIndex = 40, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 56),
+    Name = "Toasts", ZIndex = 40, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 58),
     Size = UDim2.fromOffset(math.clamp(vp.X - 90, 230, 320), 0), AutomaticSize = Enum.AutomaticSize.Y,
     BackgroundTransparency = 1, Parent = ScreenGui,
 }, {
     create("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }),
 })
 
-local CornerHolder = create("Frame", {
-    Name = "CornerToasts", ZIndex = 40, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -16, 0, 56),
-    Size = UDim2.fromOffset(math.clamp(vp.X - 90, 200, 260), 0), AutomaticSize = Enum.AutomaticSize.Y,
+CornerHolder = create("Frame", {
+    Name = "CornerToasts", ZIndex = 40, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 58),
+    Size = UDim2.fromOffset(math.clamp(vp.X * 0.34, 200, 260), 0), AutomaticSize = Enum.AutomaticSize.Y,
     BackgroundTransparency = 1, Parent = ScreenGui,
 }, {
     create("UIListLayout", {
@@ -1018,19 +1162,27 @@ local function espAdd(entity)
     local color = entityColor(entity)
 
     local gui = create("BillboardGui", {
-        Name = "EntityESP", Adornee = root, AlwaysOnTop = true, Size = UDim2.fromOffset(220, 24),
-        StudsOffset = Vector3.new(0, 3, 0), ResetOnSpawn = false, Parent = ESPFolder,
+        Name = "EntityESP", Adornee = root, AlwaysOnTop = true, Size = UDim2.fromOffset(200, 46),
+        StudsOffset = Vector3.new(0, 3.4, 0), ResetOnSpawn = false, Parent = ESPFolder,
     })
-    local lbl = label({
-        Text = entity.Name, TextSize = 15, Font = FONT_BOLD, TextColor3 = color,
-        TextStrokeTransparency = 0.25, TextXAlignment = Enum.TextXAlignment.Center,
-        Size = UDim2.fromScale(1, 1), Parent = gui,
-    })
+    local function line(y, size, font, text)
+        return label({
+            Text = text, TextSize = size, Font = font, TextColor3 = color, TextStrokeTransparency = 0.25,
+            TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(0, y),
+            Size = UDim2.new(1, 0, 0, size + 2), Parent = gui,
+        })
+    end
+    local lbl = line(0, 15, FONT_BOLD, entity.Name)
+    local bar = create("Frame", {
+        AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 22), Size = UDim2.fromOffset(56, 2),
+        BackgroundColor3 = color, BorderSizePixel = 0, Parent = gui,
+    }, { pill(), stroke(Color3.new(0, 0, 0), 1, 0.5) })
+    local distLbl = line(29, 13, FONT_MED, "0m")
     local hl = create("Highlight", {
         Adornee = entity, FillColor = color, OutlineColor = color, FillTransparency = 0.78,
         OutlineTransparency = 0, DepthMode = Enum.HighlightDepthMode.AlwaysOnTop, Parent = ESPFolder,
     })
-    ESP.items[entity] = { gui = gui, label = lbl, hl = hl }
+    ESP.items[entity] = { gui = gui, label = lbl, bar = bar, dist = distLbl, hl = hl }
 end
 
 function setESP(v)
@@ -1059,11 +1211,15 @@ task.spawn(function()
                         local root = getRoot(entity)
                         if root then item.gui.Adornee = root end
                         local dist = myRoot and math.floor((entityPos(entity) - myRoot.Position).Magnitude + 0.5) or 0
-                        item.label.Text = string.format("%s | %dm", entity.Name, dist)
+                        item.label.Text = entity.Name
+                        item.dist.Text = dist .. "m"
                         local c = entityColor(entity)
                         local dark = isDark(c)
                         item.label.TextColor3 = c
                         item.label.TextStrokeColor3 = dark and Color3.new(1, 1, 1) or Color3.new(0, 0, 0)
+                        item.dist.TextColor3 = c
+                        item.dist.TextStrokeColor3 = item.label.TextStrokeColor3
+                        item.bar.BackgroundColor3 = c
                         item.hl.FillColor = c
                         item.hl.OutlineColor = dark and Color3.new(1, 1, 1) or c
                     end
@@ -1077,26 +1233,46 @@ end)
 end
 
 local Spec = { active = false, entity = nil }
-local specOpen, specClose, specStep
+local specOpen, specClose, specStep, specRestoreAudio
 
 do
-local SpecAudio = { originals = setmetatable({}, { __mode = "k" }) }
+-- Sounds of the other entities are moved to a muted SoundGroup (their own Volume is never touched,
+-- so nothing can stay silent after leaving). Leaving puts every sound back in its original group.
+local SpecAudio = { originals = {}, group = nil }
 
 local function restoreSpectateAudio()
     for sound, original in pairs(SpecAudio.originals) do
-        if sound and sound.Parent then pcall(function() sound.Volume = original end) end
+        pcall(function()
+            if sound.Parent then sound.SoundGroup = original or nil end
+        end)
     end
-    table.clear(SpecAudio.originals)
+    SpecAudio.originals = {}
+    if SpecAudio.group then
+        pcall(function() SpecAudio.group:Destroy() end)
+        SpecAudio.group = nil
+    end
 end
 
 local function updateSpectateAudio()
     if not Spec.active or not Spec.entity then return end
     local selected = Spec.entity
+    if not SpecAudio.group then
+        SpecAudio.group = create("SoundGroup", { Name = "RLD_Mute", Volume = 0, Parent = game:GetService("SoundService") })
+    end
     for _, entity in ipairs(getAllEntities()) do
         for _, obj in ipairs(entity:GetDescendants()) do
             if obj:IsA("Sound") then
-                if SpecAudio.originals[obj] == nil then SpecAudio.originals[obj] = obj.Volume end
-                pcall(function() obj.Volume = (entity == selected) and 1.5 or 0 end)
+                pcall(function()
+                    if entity == selected then
+                        if SpecAudio.originals[obj] ~= nil then
+                            obj.SoundGroup = SpecAudio.originals[obj] or nil
+                            SpecAudio.originals[obj] = nil
+                        end
+                    else
+                        if SpecAudio.originals[obj] == nil then SpecAudio.originals[obj] = obj.SoundGroup or false end
+                        if obj.SoundGroup ~= SpecAudio.group then obj.SoundGroup = SpecAudio.group end
+                    end
+                end)
             end
         end
     end
@@ -1152,6 +1328,8 @@ do
     end)
 end
 
+specRestoreAudio = restoreSpectateAudio
+
 local function specSet(entity)
     Spec.entity = entity
     updateSpectateAudio()
@@ -1200,6 +1378,7 @@ CloseBtn.Activated:Connect(specClose)
 end
 
 local AlertOn = false
+local DespawnAlertOn = false
 local ALERT_VARIANT = {}
 do
 local function regVariant(list, suffix)
@@ -1219,19 +1398,41 @@ regVariant({
 regVariant({ "A-185" }, " spawned, hide on a GREY locker or a table!")
 end
 
--- Centered alert card with the entity picture (RushNew.MonsterGui)
+local TrackerEvents = { spawned = "—", despawned = "—" }
+
+-- small notifications on the top right: {picture} {name} {message}
 local alertNotify
 do
-local AlertHolder = create("Frame", {
-    Name = "Alerts", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.32),
-    Size = UDim2.fromOffset(math.clamp(vp.X - 60, 240, 360), 0), AutomaticSize = Enum.AutomaticSize.Y,
-    BackgroundTransparency = 1, ZIndex = 30, Parent = ScreenGui,
-}, {
-    create("UIListLayout", {
-        Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder,
-        HorizontalAlignment = Enum.HorizontalAlignment.Center,
-    }),
-})
+local SOUND_URL = "https://github.com/thanzinvx-star/nixonrld/raw/refs/heads/main/alertsound.mp3"
+local SOUND_FILE = "rld_alertsound.mp3"
+local alertSound, lastSound = nil, 0
+
+task.spawn(function()
+    local ok, err = pcall(function()
+        local toAsset = getcustomasset or getsynasset
+        assert(toAsset and writefile, "executor has no getcustomasset/writefile")
+        if not (isfile and isfile(SOUND_FILE)) then
+            local data = game:HttpGet(SOUND_URL)
+            -- only keep it if it really is an mp3 (not an error page)
+            assert(#data > 1000 and (string.sub(data, 1, 3) == "ID3" or string.byte(data, 1) == 255), "download is not an mp3")
+            writefile(SOUND_FILE, data)
+        end
+        alertSound = create("Sound", { Name = "RLD_Alert", SoundId = toAsset(SOUND_FILE), Volume = 1, Parent = ScreenGui })
+    end)
+    if not ok then
+        warn("[RLD] alert sound: " .. tostring(err))
+        notify("Alert sound could not be loaded.", Theme.warn, 4)
+    end
+end)
+
+local function playAlert()
+    if not alertSound or os.clock() - lastSound < 0.4 then return end
+    lastSound = os.clock()
+    pcall(function()
+        alertSound.TimePosition = 0
+        alertSound:Play()
+    end)
+end
 
 -- Finds the entity picture: RushNew.MonsterGui, or any MonsterGui / BillboardGui variant
 local function imageFrom(gui)
@@ -1282,100 +1483,81 @@ function findEntityImage(entity)
 end
 
 local activeAlerts, alertN = {}, 0
-local ALERT_SHOW = 4
+local ALERT_SHOW, MAX_ALERTS = 4.5, 5
 
-local function dismissAlert(a, instant)
+local function dismissAlert(a)
     if a.dead then return end
     a.dead = true
     local i = table.find(activeAlerts, a)
     if i then table.remove(activeAlerts, i) end
-    if instant then
-        if a.wrap.Parent then a.wrap:Destroy() end
-        return
-    end
-    tween(a.card, 0.25, { GroupTransparency = 1 })
-    if a.ringStroke then tween(a.ringStroke, 0.25, { Transparency = 1 }) end
-    tween(a.wrap, 0.3, { Size = UDim2.new(1, 0, 0, 0) })
-    task.delay(0.35, function() if a.wrap.Parent then a.wrap:Destroy() end end)
+    tween(a.card, 0.25, { Position = UDim2.new(1, 20, 0, 0) }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+    task.delay(0.27, function() a.wrap:Destroy() end)
 end
 
-alertNotify = function(entity, suffix)
-    local color = entityColor(entity)
-    local height = 84
+-- gone = what was saved of a despawned entity (no sound for those)
+alertNotify = function(entity, suffix, gone)
+    local color = gone and gone.color or entityColor(entity)
     local accent = isDark(color) and WHITE or color
+    local message = gone and "despawned." or (string.gsub(suffix or " appeared. Hide!", "^%s+", ""))
 
-    -- A new spawn alert replaces the previous spawn alert.
-    for i = #activeAlerts, 1, -1 do
-        dismissAlert(activeAlerts[i], true)
-    end
+    while #activeAlerts >= MAX_ALERTS do dismissAlert(activeAlerts[1]) end
 
     alertN += 1
+    -- spawn and despawn cards are independent: they stack and never replace each other
     local wrap = create("Frame", {
-        Size = UDim2.new(1, 0, 0, height), BackgroundTransparency = 1,
-        LayoutOrder = alertN, ZIndex = 30, Parent = AlertHolder,
+        Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1,
+        LayoutOrder = 1000000 + alertN, Parent = CornerHolder,
     })
-    local card = create("CanvasGroup", {
-        Size = UDim2.new(1, 0, 0, height), BackgroundColor3 = Theme.header, GroupTransparency = 1,
-        ZIndex = 31, Parent = wrap,
-    }, { corner(14) })
-    -- border on its own frame (outside the CanvasGroup) so the corners stay clean
-    local ring = create("Frame", {
-        Size = UDim2.new(1, 0, 0, height), BackgroundTransparency = 1, BorderSizePixel = 0,
-        ZIndex = 33, Parent = wrap,
-    }, { corner(14) })
-    local ringStroke = create("UIStroke", {
-        Color = accent, Thickness = 2, Transparency = 1,
-        ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Parent = ring,
+    local card = create("Frame", {
+        Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, Position = UDim2.new(1, 20, 0, 0),
+        BackgroundColor3 = Theme.header, BorderSizePixel = 0, Parent = wrap,
+    }, {
+        corner(10), stroke(accent, 1.2, gone and 0.65 or 0.2),
+        create("UIPadding", {
+            PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 8),
+            PaddingTop = UDim.new(0, 6), PaddingBottom = UDim.new(0, 6),
+        }),
     })
-    -- picture only: no frame, no background, no rounded corners
     local img = create("ImageLabel", {
-        BackgroundTransparency = 1, BorderSizePixel = 0, Visible = false,
-        Size = UDim2.fromOffset(64, 64), Position = UDim2.fromOffset(10, 10),
-        ScaleType = Enum.ScaleType.Fit, ZIndex = 32, Parent = card,
+        BackgroundTransparency = 1, Size = UDim2.fromOffset(28, 28), ScaleType = Enum.ScaleType.Fit,
+        Visible = false, Parent = card,
+    })
+    local dot = create("Frame", {
+        AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(14, 14), Size = UDim2.fromOffset(10, 10),
+        BackgroundColor3 = color, BorderSizePixel = 0, Parent = card,
+    }, { pill(), stroke(Theme.text, 1, 0.4) })
+    label({
+        Text = "<b>" .. richName(entity.Name, color) .. "</b> " .. esc(message), RichText = true, TextSize = 12,
+        TextWrapped = true, Position = UDim2.fromOffset(36, 0), Size = UDim2.new(1, -36, 0, 28),
+        AutomaticSize = Enum.AutomaticSize.Y, Parent = card,
     })
 
-    local nameLbl = label({
-        Text = "<b>" .. richName(entity.Name, color) .. "</b>", RichText = true, TextSize = 16,
-        Font = FONT_BOLD, TextTruncate = Enum.TextTruncate.AtEnd,
-        Position = UDim2.fromOffset(12, 10), Size = UDim2.new(1, -24, 0, 20), Parent = card,
-    })
-    local descLbl = label({
-        Text = "The entity" .. suffix, TextSize = 12, Font = FONT_MED, TextColor3 = Theme.text,
-        TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top,
-        Position = UDim2.fromOffset(12, 32), Size = UDim2.new(1, -24, 0, 44), Parent = card,
-    })
-    local track = create("Frame", {
-        Position = UDim2.new(0, 10, 1, -6), Size = UDim2.new(1, -20, 0, 2),
-        BackgroundColor3 = Theme.stroke, BackgroundTransparency = 0.4, BorderSizePixel = 0, Parent = card,
-    }, { pill() })
-    local bar = create("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = accent, BorderSizePixel = 0, Parent = track }, { pill() })
+    local function showImage(src)
+        img.Image, img.ImageRectOffset, img.ImageRectSize = src.Image, src.Offset, src.Size
+        img.Visible, dot.Visible = true, false
+    end
 
-    local a = { wrap = wrap, card = card, ringStroke = ringStroke, dead = false }
+    local a = { wrap = wrap, card = card, dead = false }
     table.insert(activeAlerts, a)
+    tween(card, 0.3, { Position = UDim2.new(0, 0, 0, 0) }, Enum.EasingStyle.Quint)
 
-    -- the picture may load a moment after the entity spawns: retry for a bit
-    task.spawn(function()
-        local t0 = os.clock()
-        while not a.dead and os.clock() - t0 < 2 do
-            local ok, src = pcall(findEntityImage, entity)
-            if ok and src then
-                img.Image = src.Image
-                img.ImageRectOffset = src.Offset
-                img.ImageRectSize = src.Size
-                img.Visible = true
-                nameLbl.Position = UDim2.fromOffset(86, 10)
-                nameLbl.Size = UDim2.new(1, -96, 0, 20)
-                descLbl.Position = UDim2.fromOffset(86, 32)
-                descLbl.Size = UDim2.new(1, -96, 0, 44)
-                return
+    if gone then
+        if gone.image then showImage(gone.image) end
+    else
+        playAlert()
+        task.spawn(function()
+            local t0 = os.clock()
+            while not a.dead and os.clock() - t0 < 2 do
+                local ok, src = pcall(findEntityImage, entity)
+                if ok and src then
+                    showImage(src)
+                    return
+                end
+                task.wait(0.1)
             end
-            task.wait(0.1)
-        end
-    end)
-    tween(card, 0.25, { GroupTransparency = 0 })
-    tween(ringStroke, 0.25, { Transparency = 0.1 })
-    tween(bar, ALERT_SHOW, { Size = UDim2.fromScale(0, 1) }, Enum.EasingStyle.Linear)
-    task.delay(ALERT_SHOW, function() dismissAlert(a) end)
+        end)
+    end
+    task.delay(gone and 3.5 or ALERT_SHOW, function() dismissAlert(a) end)
 end
 end
 
@@ -1403,6 +1585,7 @@ end
 
 local function onEntitySpawned(entity)
     if isAlertIgnored(entity.Name) then return end
+    TrackerEvents.spawned = entity.Name
 
     local key = normalizeName(entity.Name)
     if key == "g-100" then
@@ -1418,7 +1601,29 @@ local function onEntitySpawned(entity)
     end)
 end
 
+local seenInfo = setmetatable({}, { __mode = "k" })
+
+local function rememberEntity(entity)
+    local info = seenInfo[entity]
+    if not info then
+        info = { lastTry = 0 }
+        seenInfo[entity] = info
+    end
+    info.color = entityColor(entity)
+    if not info.image and os.clock() - info.lastTry > 0.5 then
+        info.lastTry = os.clock()
+        local ok, src = pcall(findEntityImage, entity)
+        if ok and src then info.image = src end
+    end
+end
+
 local function onEntityRemoved(entity)
+    local info = seenInfo[entity]
+    seenInfo[entity] = nil
+    if DespawnAlertOn and not isAlertIgnored(entity.Name) then
+        task.spawn(alertNotify, entity, nil, info or { color = Theme.text })
+    end
+    if not isAlertIgnored(entity.Name) then TrackerEvents.despawned = entity.Name end
     if Spec.active and Spec.entity == entity then specStep(1) end
 end
 
@@ -1430,6 +1635,7 @@ do
                 local current = {}
                 for _, entity in ipairs(getEntities()) do
                     current[entity] = true
+                    if not isAlertIgnored(entity.Name) then pcall(rememberEntity, entity) end
                     if not known[entity] then
                         known[entity] = true
                         if not firstPass then onEntitySpawned(entity) end
@@ -1564,7 +1770,7 @@ function setAntiVoid(v)
         local off = (hum.RigType == Enum.HumanoidRigType.R6) and 3 or (hrp.Size.Y / 2 + hum.HipHeight)
         AV.floorY = AV_TRIGGER_Y - off
         local floor = create("Part", {
-            Name = "WTRALD_AntiVoid", Anchored = true, CanCollide = true, CastShadow = false,
+            Name = "RLD_AntiVoid", Anchored = true, CanCollide = true, CastShadow = false,
             Transparency = 1, Size = Vector3.new(80, 6, 80),
             Position = Vector3.new(pos.X, AV.floorY - 3, pos.Z),
         })
@@ -2240,7 +2446,7 @@ end
 
 bind(RunService.Heartbeat, function()
     local ok, err = pcall(AutoHide.autoHideStep)
-    if not ok then warn("[WTRALD AutoHide] " .. tostring(err)) end
+    if not ok then warn("[RLD AutoHide] " .. tostring(err)) end
 end)
 end
 
@@ -2626,12 +2832,13 @@ local setDoorStat = makeStat(P, "Status")
 
 P = pages.ESP
 sectionLabel(P, "Entities")
-makeToggle(P, "ESP Entities", "Name, distance and light color", setESP)
+makeToggle(P, "ESP Entities", "Name, bar and distance in the light color", setESP)
 makeButton(P, "Spectate Entities", "Camera follows the entity; others muted", specOpen)
 local setEspStat = makeStat(P, "Tracking")
 
 sectionLabel(P, "Alerts")
 makeToggle(P, "Alert Entities", "Notify when an entity spawns", setAlert)
+makeToggle(P, "Alert Despawned Entities", "Notify when an entity is gone", function(v) DespawnAlertOn = v end)
 
 sectionLabel(P, "Auto Hide")
 Blk.hide = makeToggle(P, "Auto-Hide from entity", "Sidesteps lethal entities, G-159 on spawn", function(v)
@@ -2650,20 +2857,47 @@ end)
 
 P = pages.Tracker
 local TRACKER_RANGE = 1000
--- Tracker: only the bar, entity icons and names, updated every frame
+-- Tracker: rail between the two doors, entity tokens above it and the void below
 local FALL_LIMIT = -50000 -- entities despawn once they fall this far
 
 local function makeEntityBar(page)
-    local row = baseRow(page, 150)
-    row.ClipsDescendants = true -- icons can never leave the card
-    local lane = create("Frame", {
-        BackgroundTransparency = 1, Position = UDim2.fromOffset(40, 0), Size = UDim2.new(1, -80, 1, 0), Parent = row,
-    })
-    local BAR_Y, MAX_DROP = 44, 90
+    local row = baseRow(page, 186)
+    row.ClipsDescendants = true
+    local RAIL_Y, MAX_DROP, TOKEN = 66, 92, 34
+
+    -- the void: darker floor with a dashed edge
     create("Frame", {
-        AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.fromOffset(0, BAR_Y), Size = UDim2.new(1, 0, 0, 8),
-        BackgroundColor3 = Theme.bg, BorderSizePixel = 0, Parent = lane,
-    }, { pill(), stroke(Theme.stroke, 1, 0) })
+        Position = UDim2.new(0, 8, 0, 104), Size = UDim2.new(1, -16, 1, -112), BackgroundColor3 = Color3.fromRGB(7, 6, 12),
+        BackgroundTransparency = 0.15, BorderSizePixel = 0, Parent = row,
+    }, { corner(10) })
+    for i = 0, 19 do
+        create("Frame", {
+            Position = UDim2.new(i / 20, 12 - i, 0, 104), Size = UDim2.fromOffset(10, 1),
+            BackgroundColor3 = Theme.accent, BackgroundTransparency = 0.55, BorderSizePixel = 0, Parent = row,
+        })
+    end
+
+    local lane = create("Frame", {
+        BackgroundTransparency = 1, Position = UDim2.fromOffset(46, 0), Size = UDim2.new(1, -92, 1, 0), Parent = row,
+    })
+    create("Frame", {
+        AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, -14, 0, RAIL_Y), Size = UDim2.new(1, 28, 0, 6),
+        BackgroundColor3 = Theme.cardHi, BorderSizePixel = 0, Parent = lane,
+    }, { pill() })
+    for i = 0, 10 do
+        create("Frame", {
+            AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(i / 10, 0, 0, RAIL_Y), Size = UDim2.fromOffset(2, 2),
+            BackgroundColor3 = Theme.sub, BorderSizePixel = 0, Parent = lane,
+        }, { pill() })
+    end
+    -- a door marks each end of the rail
+    for _, side in ipairs({ { 0, -28, Theme.sub }, { 1, 28, Theme.accent2 } }) do
+        local holder = create("Frame", {
+            AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(side[1], side[2], 0, RAIL_Y),
+            Size = UDim2.fromOffset(18, 18), BackgroundTransparency = 1, Parent = lane,
+        })
+        makeIcon("door", holder, 18, side[3])
+    end
 
     local pool = {}
 
@@ -2671,27 +2905,79 @@ local function makeEntityBar(page)
         local e = pool[entity]
         if e then return e end
         local holder = create("Frame", {
-            AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(28, 28), BackgroundTransparency = 1,
+            AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(TOKEN, TOKEN), BackgroundTransparency = 1,
             ZIndex = 3, Parent = lane,
         })
+        local scale = create("UIScale", { Scale = 0, Parent = holder })
+        -- no circle: just the picture (a small dot until the picture is found) and the name on top
+        local face = create("Frame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Parent = holder })
         local dot = create("Frame", {
-            AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(14, 14),
-            BorderSizePixel = 0, Parent = holder,
+            AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(12, 12),
+            BorderSizePixel = 0, Parent = face,
         }, { pill() })
-        local ring = stroke(Theme.text, 1.5, 0.2)
-        ring.Parent = dot
         local img = create("ImageLabel", {
-            Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ScaleType = Enum.ScaleType.Fit,
-            Visible = false, Parent = holder,
+            AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1, 1),
+            BackgroundTransparency = 1, ScaleType = Enum.ScaleType.Fit, Visible = false, Parent = face,
         })
         local name = label({
             Text = entity.Name, TextSize = 12, Font = FONT_BOLD, TextXAlignment = Enum.TextXAlignment.Center,
-            TextStrokeTransparency = 0.4, AnchorPoint = Vector2.new(0.5, 1), Size = UDim2.fromOffset(#entity.Name * 7 + 8, 14),
+            TextStrokeTransparency = 0.4, AnchorPoint = Vector2.new(0.5, 1), Size = UDim2.fromOffset(#entity.Name * 7 + 10, 15),
             ZIndex = 4, Parent = lane,
         })
-        e = { holder = holder, dot = dot, ring = ring, img = img, name = name, x = nil, fall = 0, hasImg = false, lastTry = 0 }
+        e = {
+            holder = holder, scale = scale, face = face, dot = dot, img = img, name = name,
+            x = nil, fall = 0, hasImg = false, lastTry = 0, broke = false,
+        }
+        tween(scale, 0.35, { Scale = 1 }, Enum.EasingStyle.Back)
         pool[entity] = e
         return e
+    end
+
+    -- flash and shards where an entity breaks through the rail
+    local function breakRail(x, color)
+        local flash = create("Frame", {
+            AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(x, 0, 0, RAIL_Y), Size = UDim2.fromOffset(8, 8),
+            BackgroundTransparency = 1, ZIndex = 2, Parent = lane,
+        }, { pill() })
+        local fs = stroke(color, 2, 0)
+        fs.Parent = flash
+        tween(flash, 0.45, { Size = UDim2.fromOffset(46, 46) })
+        tween(fs, 0.45, { Transparency = 1 })
+        task.delay(0.5, function() flash:Destroy() end)
+        for _, s in ipairs({ { -18, 14, -50 }, { -7, 24, 35 }, { 8, 20, -25 }, { 19, 12, 55 } }) do
+            local shard = create("Frame", {
+                AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(x, 0, 0, RAIL_Y), Size = UDim2.fromOffset(7, 3),
+                BackgroundColor3 = color, BorderSizePixel = 0, ZIndex = 2, Parent = lane,
+            })
+            tween(shard, 0.55, { Position = UDim2.new(x, s[1], 0, RAIL_Y + s[2]), Rotation = s[3], BackgroundTransparency = 1 })
+            task.delay(0.6, function() shard:Destroy() end)
+        end
+    end
+
+    local function setFade(e, fade)
+        e.img.ImageTransparency = fade
+        e.dot.BackgroundTransparency = fade
+        e.name.TextTransparency = fade
+        e.name.TextStrokeTransparency = 0.4 + 0.6 * fade
+    end
+
+    local function vanish(e)
+        local fell = e.fall > 0.02
+        local x = e.x or 0
+        if fell then
+            -- keep diving into the void
+            local y = RAIL_Y + MAX_DROP + 20
+            tween(e.holder, 0.55, { Position = UDim2.new(x, 0, 0, y), Rotation = 220 }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+            tween(e.name, 0.55, { Position = UDim2.new(x, 0, 0, y - 20) }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+        end
+        tween(e.scale, 0.55, { Scale = 0 }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+        tween(e.img, 0.5, { ImageTransparency = 1 })
+        tween(e.dot, 0.5, { BackgroundTransparency = 1 })
+        tween(e.name, 0.5, { TextTransparency = 1, TextStrokeTransparency = 1 })
+        task.delay(0.6, function()
+            e.name:Destroy()
+            e.holder:Destroy()
+        end)
     end
 
     local function update(entities, startPos, endPos, dt)
@@ -2715,19 +3001,25 @@ local function makeEntityBar(page)
                     if not e.x then e.x, e.fall = f, fall end
                     e.x += (f - e.x) * alpha
                     e.fall += (fall - e.fall) * alpha
-                    e.holder.Position = UDim2.new(e.x, 0, 0, BAR_Y + e.fall * MAX_DROP)
-                    -- name always centred on top of the picture
-                    e.name.Position = UDim2.new(e.x, 0, 0, BAR_Y + e.fall * MAX_DROP - 15)
-
-                    -- close to despawning: picture and text fade out together
-                    local fade = math.clamp((e.fall - 0.5) * 2, 0, 1)
-                    e.img.ImageTransparency = fade
-                    e.dot.BackgroundTransparency = fade
-                    e.ring.Transparency = 0.2 + 0.8 * fade
-                    e.name.TextTransparency = fade
-                    e.name.TextStrokeTransparency = 0.4 + 0.6 * fade
 
                     local color = entityColor(entity)
+                    local bright = isDark(color) and WHITE or color
+                    if e.fall > 0.04 and not e.broke then
+                        e.broke = true
+                        breakRail(e.x, bright)
+                    elseif e.fall < 0.01 then
+                        e.broke = false
+                    end
+
+                    local y = RAIL_Y + e.fall * MAX_DROP
+                    e.holder.Position = UDim2.new(e.x, 0, 0, y)
+                    e.holder.Rotation = e.broke and math.sin(e.fall * 14) * 28 or 0
+                    -- name always centred on top of the picture
+                    e.name.Position = UDim2.new(e.x, 0, 0, y - TOKEN / 2 - 5)
+                    if e.broke then e.scale.Scale = 1 - 0.45 * e.fall end
+                    -- close to despawning: everything fades out together
+                    setFade(e, math.clamp((e.fall - 0.5) * 2, 0, 1))
+
                     e.dot.BackgroundColor3 = color
                     e.name.TextColor3 = color
                     e.name.TextStrokeColor3 = isDark(color) and WHITE or Color3.new(0, 0, 0)
@@ -2746,18 +3038,10 @@ local function makeEntityBar(page)
                 end
             end
         end
-        -- entities that vanish fade out instead of blinking away
         for entity, e in pairs(pool) do
             if not seen[entity] then
                 pool[entity] = nil
-                tween(e.img, 0.5, { ImageTransparency = 1 })
-                tween(e.dot, 0.5, { BackgroundTransparency = 1 })
-                tween(e.ring, 0.5, { Transparency = 1 })
-                tween(e.name, 0.5, { TextTransparency = 1, TextStrokeTransparency = 1 })
-                task.delay(0.55, function()
-                    e.name:Destroy()
-                    e.holder:Destroy()
-                end)
+                vanish(e)
             end
         end
     end
@@ -2787,7 +3071,139 @@ bind(RunService.RenderStepped, function(dt)
     updateTracker(Track.list, startPos, endPos, dt)
 end)
 
+local setItemESP
+
+-- ESP for the batteries, medicine and bandages inside CurrentRooms<section>.<room>.BatteriesMedAndBandage
+do
+local KINDS = {
+    battery = { label = "Battery", text = "Battery", fill = Color3.fromRGB(255, 145, 30), outline = Color3.fromRGB(255, 145, 30), color = Color3.fromRGB(255, 145, 30), edge = Color3.new(0, 0, 0) },
+    medicine = { label = "Medicine", text = '<font color="#FFFFFF">Medi</font><font color="#FF3C46">cine</font>', fill = Color3.fromRGB(255, 45, 55), outline = WHITE, color = WHITE, edge = Color3.fromRGB(90, 0, 0) },
+    bandage = { label = "Bandage", text = "Bandage", fill = WHITE, outline = WHITE, color = WHITE, edge = Color3.new(0, 0, 0) },
+}
+-- Roblox only draws about 31 Highlights at once and the entity ESP needs some of them
+local MAX_HIGHLIGHTS = 18
+local ESP = { on = false, items = {} }
+
+local function kindOf(name)
+    local n = string.lower(name)
+    if string.find(n, "bandage", 1, true) then return KINDS.bandage end
+    if string.find(n, "batter", 1, true) then return KINDS.battery end
+    if string.find(n, "med", 1, true) then return KINDS.medicine end
+    return nil
+end
+
+local function partOf(inst)
+    if inst:IsA("BasePart") then return inst end
+    return inst:FindFirstChildWhichIsA("BasePart", true)
+end
+
+local function collect(container, out)
+    for _, child in ipairs(container:GetChildren()) do
+        local kind = kindOf(child.Name)
+        local part = kind and partOf(child)
+        if part then
+            out[child] = { kind = kind, part = part }
+        else
+            -- a grouping folder: look inside it
+            collect(child, out)
+        end
+    end
+end
+
+local function scan()
+    local out = {}
+    for _, section in ipairs(getSections()) do
+        for _, room in ipairs(section.folder:GetChildren()) do
+            local box = room:FindFirstChild("BatteriesMedAndBandage")
+            if box then collect(box, out) end
+        end
+    end
+    return out
+end
+
+local function remove(inst)
+    local item = ESP.items[inst]
+    if not item then return end
+    item.gui:Destroy()
+    if item.hl then item.hl:Destroy() end
+    ESP.items[inst] = nil
+end
+
+local function add(inst, found)
+    local kind = found.kind
+    local gui = create("BillboardGui", {
+        Name = "ItemESP", Adornee = found.part, AlwaysOnTop = true, Size = UDim2.fromOffset(130, 32),
+        StudsOffset = Vector3.new(0, 1.4, 0), ResetOnSpawn = false, Parent = ESPFolder,
+    })
+    local function line(y, size, font, text, color)
+        return label({
+            Text = text, RichText = true, TextSize = size, Font = font, TextColor3 = color,
+            TextStrokeColor3 = kind.edge, TextStrokeTransparency = 0.2,
+            TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(0, y),
+            Size = UDim2.new(1, 0, 0, size + 2), Parent = gui,
+        })
+    end
+    line(0, 13, FONT_BOLD, kind.text, kind.color)
+    ESP.items[inst] = { gui = gui, dist = line(16, 11, FONT_MED, "0m", kind.color), part = found.part, kind = kind }
+end
+
+local function update()
+    local found = scan()
+    for inst, item in pairs(ESP.items) do
+        if not found[inst] or found[inst].part ~= item.part then remove(inst) end
+    end
+    for inst, data in pairs(found) do
+        if not ESP.items[inst] then add(inst, data) end
+    end
+
+    local root = getHRP()
+    local list = {}
+    for inst, item in pairs(ESP.items) do
+        local d = root and (item.part.Position - root.Position).Magnitude or 0
+        item.dist.Text = math.floor(d + 0.5) .. "m"
+        table.insert(list, { inst = inst, item = item, d = d })
+    end
+    -- highlight only the closest ones
+    table.sort(list, function(a, b) return a.d < b.d end)
+    for i, entry in ipairs(list) do
+        local item = entry.item
+        if i <= MAX_HIGHLIGHTS and not item.hl then
+            item.hl = create("Highlight", {
+                Adornee = entry.inst, FillColor = item.kind.fill, OutlineColor = item.kind.outline,
+                FillTransparency = 0.5, OutlineTransparency = 0,
+                DepthMode = Enum.HighlightDepthMode.AlwaysOnTop, Parent = ESPFolder,
+            })
+        elseif i > MAX_HIGHLIGHTS and item.hl then
+            item.hl:Destroy()
+            item.hl = nil
+        end
+    end
+end
+
+function setItemESP(v)
+    ESP.on = v
+    if v then
+        pcall(update)
+    else
+        for inst in pairs(ESP.items) do remove(inst) end
+    end
+end
+
+task.spawn(function()
+    while ScreenGui.Parent do
+        if ESP.on then
+            local ok, err = pcall(update)
+            if not ok then warn("[RLD item ESP] " .. tostring(err)) end
+        end
+        task.wait(0.5)
+    end
+end)
+end
+
 P = pages.Items
+sectionLabel(P, "ESP")
+makeToggle(P, "ESP Battery/Medicine/Bandage", "Shows them through walls in every section", setItemESP)
+
 local function posText(v)
     return string.format("%.1f, %.1f, %.1f", v.X, v.Y, v.Z)
 end
@@ -2867,7 +3283,7 @@ local Chat = {
     LIMIT = 5, -- maximum entries shown in the chat
     BAD_WORDS = { "porra", "caralho", "puta", "fdp", "merda", "fuck", "shit", "bitch" },
     running = false, msgs = {}, order = {}, dbIds = {}, users = {},
-    seen = {}, deleted = {}, fresh = {}, floor = nil, allowAdmin = false,
+    seen = {}, deleted = {}, fresh = {}, floor = nil, allowAdmin = true,
     activeUntil = 0, errShown = false, loaded = false,
     MAX_STRIKES = 20,      -- bad words OR rapid-fire messages before the kick
     SPAM_GAP = 1,          -- messages closer than this (seconds) count as spam
@@ -2885,7 +3301,7 @@ local chatWin = create("Frame", {
     Name = "ChatWindow", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
     Size = UDim2.fromOffset(360, 300), BackgroundColor3 = Theme.bg, BorderSizePixel = 0, Active = true,
     Visible = false, ZIndex = 10, Parent = ScreenGui,
-}, { corner(16), stroke(Theme.accent, 2, 0.2) })
+}, { corner(18), stroke(Theme.stroke, 1.2, 0) })
 local chatScale = create("UIScale", { Scale = fitScale(), Parent = chatWin })
 if Workspace.CurrentCamera then
     bind(Workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"), function() chatScale.Scale = fitScale() end)
@@ -2894,9 +3310,15 @@ end
 local chatTop = create("Frame", {
     BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 36), Active = true, Parent = chatWin,
 })
+do
+    local holder = create("Frame", {
+        Position = UDim2.fromOffset(12, 9), Size = UDim2.fromOffset(18, 18), BackgroundTransparency = 1, Parent = chatTop,
+    })
+    makeIcon("chat", holder, 18, Theme.accent2)
+end
 label({
-    Text = "💬 Chat", Font = FONT_BLACK, TextSize = 15, Position = UDim2.fromOffset(12, 0),
-    Size = UDim2.new(0, 90, 1, 0), Parent = chatTop,
+    Text = "Chat", Font = FONT_TITLE, TextSize = 15, Position = UDim2.fromOffset(38, 0),
+    Size = UDim2.new(0, 70, 1, 0), Parent = chatTop,
 })
 local chatClose = create("TextButton", {
     Text = "", AutoButtonColor = false, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -8, 0.5, 0),
@@ -2955,7 +3377,7 @@ do
 end
 
 -- chat button, next to Show UI / Hide UI
-local chatToggle = topButton("Chat", 2)
+local chatToggle = topButton("Chat", 2, "chat")
 chatToggle.Activated:Connect(function() chatWin.Visible = not chatWin.Visible end)
 
 -- keep the Roblox chat hidden while the script is loaded
@@ -3327,11 +3749,12 @@ local CMD_NAMES = {
     kill = "Kill", bring = "Bring", freeze = "Freeze", unfreeze = "Unfreeze", explode = "Explode",
     speed = "Set Speed", kick = "Kick", follow = "Follow Owner", unfollow = "Unfollow Owner",
     jail = "Jail", unjail = "Unjail", fling = "Fling",
+    dark = "Set Full Darkness", light = "Remove Darkness", damage = "Take Damage", spin = "Spin Player",
 }
 
 -- a round iron cage with gold trim
 local function buildCage(center, solid)
-    local model = create("Model", { Name = "WTRALD_Jail" })
+    local model = create("Model", { Name = "RLD_Jail" })
     local iron, gold = Color3.fromRGB(46, 49, 58), Color3.fromRGB(222, 176, 66)
     local radius, height, count = 4, 8, 16
     local base = center - Vector3.new(0, 3, 0)
@@ -3454,6 +3877,55 @@ local function jail()
     end)
 end
 
+-- effects that stay on until the member turns the permission off (or the Owner removes them)
+local darkSaved
+function Admin.setDark(on)
+    if Admin.darkConn then Admin.darkConn:Disconnect() Admin.darkConn = nil end
+    if on then
+        darkSaved = darkSaved or {
+            Ambient = Lighting.Ambient, OutdoorAmbient = Lighting.OutdoorAmbient, Brightness = Lighting.Brightness,
+            ExposureCompensation = Lighting.ExposureCompensation, EnvironmentDiffuseScale = Lighting.EnvironmentDiffuseScale,
+            EnvironmentSpecularScale = Lighting.EnvironmentSpecularScale,
+        }
+        -- re-applied every frame so a fullbright script cannot undo it; the game's flashlight is a light
+        -- source of its own, so it keeps working
+        Admin.darkConn = bind(RunService.RenderStepped, function()
+            Lighting.Ambient = Color3.new(0, 0, 0)
+            Lighting.OutdoorAmbient = Color3.new(0, 0, 0)
+            Lighting.Brightness = 0
+            Lighting.ExposureCompensation = -1
+            Lighting.EnvironmentDiffuseScale = 0
+            Lighting.EnvironmentSpecularScale = 0
+        end)
+    elseif darkSaved then
+        for k, v in pairs(darkSaved) do pcall(function() Lighting[k] = v end) end
+        darkSaved = nil
+    end
+end
+
+function Admin.setSpin(speed)
+    if Admin.spinConn then Admin.spinConn:Disconnect() Admin.spinConn = nil end
+    local hum = getHum()
+    if hum and Admin.spinAuto ~= nil then hum.AutoRotate = Admin.spinAuto end
+    Admin.spinAuto = nil
+    if not speed or speed <= 0 then return end
+    if hum then Admin.spinAuto = hum.AutoRotate hum.AutoRotate = false end
+    Admin.spinConn = bind(RunService.Heartbeat, function(dt)
+        local root = getHRP()
+        if root then root.CFrame = root.CFrame * CFrame.Angles(0, math.rad(speed * 360 * dt), 0) end
+    end)
+end
+
+function Admin.clearFx()
+    Admin.setDark(false)
+    Admin.setSpin(nil)
+end
+
+function Admin.releaseAll()
+    Admin.release()
+    Admin.clearFx()
+end
+
 local flinging = false
 local function fling()
     local hrp, hum = getHRP(), getHum()
@@ -3461,7 +3933,7 @@ local function fling()
     Admin.release()
     flinging = true
     local block = create("Part", {
-        Name = "WTRALD_Fling", Size = Vector3.new(3, 3, 3), Color = Theme.danger, Material = Enum.Material.Neon,
+        Name = "RLD_Fling", Size = Vector3.new(3, 3, 3), Color = Theme.danger, Material = Enum.Material.Neon,
         CanCollide = false, CanTouch = false, CanQuery = false, Massless = true,
         CFrame = hrp.CFrame * CFrame.new(0, 0, 1.8),
     })
@@ -3482,7 +3954,7 @@ local function run(cmd)
     local owner = ownerPlayer()
     if not owner or not CMD_NAMES[cmd.c] then return end
     local hrp = getHRP()
-    notify("👑 Owner used <b>" .. CMD_NAMES[cmd.c] .. "</b> on you.", Theme.warn, 3)
+    notify("lol <b>" .. CMD_NAMES[cmd.c] .. "</b> get rekt 💀", Theme.warn, 3)
 
     if cmd.c == "kill" then
         die()
@@ -3518,6 +3990,20 @@ local function run(cmd)
             })
         end
         die()
+    elseif cmd.c == "dark" then
+        Admin.setDark(true)
+    elseif cmd.c == "light" then
+        Admin.setDark(false)
+    elseif cmd.c == "damage" then
+        local n = tonumber(cmd.v)
+        local hum = getHum()
+        if n and hum and hum.Health > 0 then
+            n = math.clamp(math.floor(n), 1, 99)
+            -- a plain Health change (TakeDamage is blocked by a ForceField)
+            hum.Health = math.max(0, hum.Health - n)
+        end
+    elseif cmd.c == "spin" then
+        Admin.setSpin(math.clamp(tonumber(cmd.v) or 0, 0, 30))
     elseif cmd.c == "kick" then
         pcall(function() LocalPlayer:Kick("You were kicked by the script Owner.") end)
     elseif cmd.c == "speed" then
@@ -3549,7 +4035,7 @@ end
 
 function Admin.setAllow(v)
     Chat.allowAdmin = v
-    if not v then Admin.release() end
+    if not v then Admin.releaseAll() end
     task.spawn(function()
         -- drop anything queued before the permission changed
         Admin.busy = true
@@ -3573,11 +4059,8 @@ if not IS_OWNER then
 
     P = pages.Player
     sectionLabel(P, "Owner commands")
-    makeToggle(P, "Allow Owner commands", "Kill, kick, jail, fling, follow and more", function(v)
-        Admin.setAllow(v)
-        notify(v and "The Owner can now use commands on you." or "Owner commands <b>blocked</b>.",
-            v and Theme.warn or Theme.on, 3)
-    end)
+        Admin.setAllow(true)
+    makeParagraph(P, "<b>Owner commands</b> are always enabled. The script owner can use commands on you ☠️💀", 48)
 else
     -- owner panel
     local selected
@@ -3686,6 +4169,8 @@ else
     simple("Unfreeze", "unfreeze")
     simple("Kill", "kill", true)
     simple("Explode", "explode", true)
+    simple("Set Full Darkness", "dark")
+    simple("Remove Darkness", "light")
     cmdButton("Kick", true, function()
         local u = findUser()
         Dialog.show({
@@ -3696,6 +4181,22 @@ else
         })
     end)
     makeInput(P, "Set Speed", "0-200 (empty = reset)", function(text) send("speed", text) end)
+    makeInput(P, "Take Damage", "1 to 99", function(text)
+        local n = tonumber(text)
+        if not n or n < 1 or n > 99 then
+            notify("Damage must be between 1 and 99.", Theme.warn, 2.5)
+            return
+        end
+        send("damage", tostring(math.floor(n)))
+    end)
+    makeInput(P, "Spin Player", "Speed 1-30 (0 = stop)", function(text)
+        local n = tonumber(text)
+        if not n or n < 0 or n > 30 then
+            notify("Spin speed must be between 0 and 30.", Theme.warn, 2.5)
+            return
+        end
+        send("spin", tostring(n))
+    end)
 end
 end
 
@@ -3705,13 +4206,14 @@ local function disableUI()
     Auto.doors = false
     AutoHide.on = false
     AutoHide.origin, AutoHide.moved, AutoHide.hold = nil, false, nil
-    AlertOn = false
+    AlertOn, DespawnAlertOn = false, false
     Plush.on = false
     Chat.allowAdmin = false
-    pcall(Admin.release)
+    pcall(Admin.releaseAll)
     pcall(Chat.restoreRoblox)
     pcall(Chat.stop)
     pcall(setESP, false)
+    pcall(setItemESP, false)
     pcall(specClose)
     pcall(setNoclip, false)
     pcall(setFullbright, false)
@@ -3772,14 +4274,40 @@ end)
 selectTab("Doors")
 setOpen(true)
 
+-- respawn faster: fire the game's respawn remote as soon as the character dies
+do
+    local function respawnNow()
+        local remote = game:GetService("ReplicatedStorage"):FindFirstChild("respaw")
+        if remote then
+            remote:FireServer()
+        else
+            warn("[RLD] ReplicatedStorage.respaw not found")
+        end
+    end
+    local function watch(char)
+        local hum = char:FindFirstChildOfClass("Humanoid") or char:WaitForChild("Humanoid", 10)
+        if not hum or not ScreenGui.Parent then return end
+        local fired = false
+        local function died()
+            if fired or not ScreenGui.Parent then return end
+            fired = true
+            local ok, err = pcall(respawnNow)
+            if not ok then warn("[RLD] respawn: " .. tostring(err)) end
+        end
+        bind(hum.Died, died)
+        if hum.Health <= 0 then died() end
+    end
+    bind(LocalPlayer.CharacterAdded, function(char) task.spawn(watch, char) end)
+    if LocalPlayer.Character then task.spawn(watch, LocalPlayer.Character) end
+end
+
 ScreenGui.Destroying:Connect(function()
+    if specRestoreAudio then pcall(specRestoreAudio) end
     Chat.allowAdmin = false
-    pcall(Admin.release)
+    pcall(Admin.releaseAll)
     pcall(Chat.restoreRoblox)
     for _, c in ipairs(conns) do pcall(function() c:Disconnect() end) end
     pcall(function() ESPFolder:Destroy() end)
 end)
 
 notify("<b>" .. SCRIPT_NAME .. "</b> loaded.", Theme.on, 2.5)
-
-
