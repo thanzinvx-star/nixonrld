@@ -4007,7 +4007,7 @@ if not IS_OWNER then
 else
     local selected
     P = pages.Admin
-    local API_KEY = "STCFwJvomga3P9bEMqHcL3Jio4B2"
+    local API_KEY = "AIzaSyCDzS9GEbcLxovZaTBTTQ6R3Vf069SAMoE"
     local session = { token = nil, expires = 0, busy = false }
     sectionLabel(P, "Owner login")
     local setLogin = makeStatus(P, "Account")
