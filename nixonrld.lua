@@ -1016,6 +1016,9 @@ local function getEntities()
     for _, c in ipairs(getAllEntities()) do
         if not isEspIgnored(c.Name) then table.insert(list, c) end
     end
+    local custom = Workspace:FindFirstChild("RLD_CustomEntities")
+    local fp = custom and custom:FindFirstChild("FullPrice")
+    if fp then table.insert(list, fp) end
     table.sort(list, naturalLess)
     return list
 end
@@ -3253,9 +3256,9 @@ local Chat = {
     DB = "https://rld-chat-8b60b-default-rtdb.firebaseio.com/",
     HOST = OWNER_NAME,
     LIMIT = 5,
-    BAD_WORDS = {},
+    BAD_WORDS = { "porra", "caralho", "puta", "fdp", "merda", "fuck", "shit", "bitch" },
     running = false, msgs = {}, order = {}, dbIds = {}, users = {},
-    seen = {}, deleted = {}, fresh = {}, floor = nil, allowAdmin = true,
+    seen = {}, deleted = {}, fresh = {}, floor = nil, allowAdmin = false,
     activeUntil = 0, errShown = false, loaded = false,
     MAX_STRIKES = 20,
     SPAM_GAP = 1,
@@ -3696,6 +3699,358 @@ end
 Chat.start()
 end
 
+--==========================================================================
+-- BLOCO 1 — Entidade Full Price (client-side, so quem usa o script ve)
+--==========================================================================
+;(function()
+local SoundService = game:GetService("SoundService")
+
+local FP = { active = false, state = nil, handled = {} }
+Chat.FullPrice = FP
+
+local CFG = {
+    IMAGE_URL    = "https://raw.githubusercontent.com/thanzinvx-star/nixonrld/refs/heads/main/images.jpeg",
+    SPAWN_URL    = "https://github.com/thanzinvx-star/nixonrld/raw/refs/heads/main/fullPRICEEntity.mp3",
+    AMBIENCE_URL = "https://github.com/thanzinvx-star/nixonrld/raw/refs/heads/main/fullPriceAmbience.mp3",
+    BLUE            = Color3.fromRGB(60, 150, 255),
+    WAIT_TIME       = 4,      -- segundos parado no spawn
+    SPEED           = 90,     -- studs por segundo
+    CYCLES          = 16,     -- quantas vezes vai ate a sala atual e volta
+    SPAWN_VOLUME    = 5,
+    AMBIENCE_VOLUME = 3.5,
+    KILL_RADIUS     = 14,     -- distancia para "acertar" o jogador
+    KILL_BELOW      = 0.5,    -- so mata abaixo de 50% de vida
+    SPRITE_STUDS    = 10,     -- tamanho da imagem
+    RING_EVERY      = 0.12,   -- intervalo entre os rings azuis
+}
+
+-- ---------------------------------------------------------------- assets
+local assets = { image = nil, spawn = nil, ambience = nil, done = false }
+
+local function isImage(d)
+    return (string.byte(d, 1) == 255 and string.byte(d, 2) == 216) or string.sub(d, 2, 4) == "PNG"
+end
+local function isMp3(d)
+    return #d > 1000 and (string.sub(d, 1, 3) == "ID3" or string.byte(d, 1) == 255)
+end
+
+local function fetchAsset(url, file, valid)
+    local toAsset = getcustomasset or getsynasset
+    if not (toAsset and writefile) then return nil end
+    local ok = pcall(function()
+        if not (isfile and isfile(file)) then
+            local data = game:HttpGet(url)
+            assert(type(data) == "string" and valid(data), "invalid file")
+            writefile(file, data)
+        end
+    end)
+    if not ok then return nil end
+    local ok2, asset = pcall(toAsset, file)
+    return ok2 and asset or nil
+end
+
+task.spawn(function()
+    assets.image    = fetchAsset(CFG.IMAGE_URL, "rld_fullprice.jpg", isImage)
+    assets.spawn    = fetchAsset(CFG.SPAWN_URL, "rld_fullprice_spawn.mp3", isMp3)
+    assets.ambience = fetchAsset(CFG.AMBIENCE_URL, "rld_fullprice_ambience.mp3", isMp3)
+    assets.done = true
+    if not (assets.image and assets.spawn and assets.ambience) then
+        warn("[RLD] Full Price could not load every asset")
+    end
+end)
+
+local function makeSound(name, id, volume, looped)
+    if not id then return nil end
+    return create("Sound", { Name = name, SoundId = id, Volume = volume, Looped = looped, Parent = SoundService })
+end
+
+local folder
+local function getFolder()
+    if not folder or not folder.Parent then
+        folder = create("Folder", { Name = "RLD_CustomEntities", Parent = Workspace })
+    end
+    return folder
+end
+
+local function getBackPosition()
+    local things = Workspace:FindFirstChild("Things")
+    local back = things and things:FindFirstChild("back")
+    if not back then return nil end
+    if back:IsA("BasePart") then return back.Position end
+    if back:IsA("Model") then return back:GetPivot().Position end
+    if back:IsA("Attachment") then return back.WorldPosition end
+    local part = back:FindFirstChildWhichIsA("BasePart", true)
+    return part and part.Position or nil
+end
+
+-- back -> porta de cada sala ate a sala atual
+local function buildPath(backPos)
+    local pts = { backPos }
+    local pending = getPendingRoom()
+    local limit = pending and pending.num
+    for _, r in ipairs(getActiveChain()) do
+        if not limit or r.num <= limit then
+            local door = findDoor(r.inst)
+            local cf = door and doorFrame(door)
+            if cf then table.insert(pts, cf.Position) end
+        end
+    end
+    if #pts < 2 then
+        local hrp = getHRP()
+        if hrp then table.insert(pts, hrp.Position) end
+    end
+    return pts
+end
+
+-- ---------------------------------------------------------------- kill
+local function killCheck(state)
+    -- so mata quem liberou "Allow Owner commands" (e o proprio Owner)
+    if not (IS_OWNER or Chat.allowAdmin) then return end
+    local hrp, hum = getHRP(), getHum()
+    if not hrp or not hum or hum.Health <= 0 then return end
+    if (hrp.Position - state.pos).Magnitude > CFG.KILL_RADIUS then return end
+    if hum.MaxHealth > 0 and hum.Health / hum.MaxHealth < CFG.KILL_BELOW then
+        hum.Health = 0
+        notify("<b>Full Price</b> got you.", Theme.danger, 3)
+    end
+end
+
+-- ---------------------------------------------------------------- rings
+local function spawnRing(pos, dir)
+    local up = math.abs(dir.Y) > 0.99 and Vector3.new(1, 0, 0) or Vector3.new(0, 1, 0)
+    local ring = create("Part", {
+        Name = "Ring", Anchored = true, CanCollide = false, CanTouch = false, CanQuery = false, CastShadow = false,
+        Transparency = 1, Size = Vector3.new(3, 3, 0.2), CFrame = CFrame.lookAt(pos, pos + dir, up),
+        Parent = getFolder(),
+    })
+    local strokes = {}
+    for _, face in ipairs({ Enum.NormalId.Front, Enum.NormalId.Back }) do
+        local gui = create("SurfaceGui", {
+            Face = face, SizingMode = Enum.SurfaceGuiSizingMode.FixedSize, CanvasSize = Vector2.new(256, 256),
+            LightInfluence = 0, Brightness = 2, AlwaysOnTop = false, Parent = ring,
+        })
+        local frame = create("Frame", {
+            Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, BorderSizePixel = 0, Parent = gui,
+        }, { pill() })
+        table.insert(strokes, create("UIStroke", {
+            Color = CFG.BLUE, Thickness = 14, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Parent = frame,
+        }))
+    end
+    tween(ring, 0.8, { Size = Vector3.new(28, 28, 0.2) })
+    for _, s in ipairs(strokes) do tween(s, 0.8, { Transparency = 1 }) end
+    task.delay(0.85, function() ring:Destroy() end)
+end
+
+-- ---------------------------------------------------------------- movement
+local function update(state, dt, moving)
+    if not state.alive then return end
+    state.root.CFrame = CFrame.new(state.pos)
+    state.trail.Enabled = moving
+    if moving then
+        state.ringT += dt
+        if state.ringT >= CFG.RING_EVERY then
+            state.ringT = 0
+            spawnRing(state.pos, state.dir)
+        end
+    end
+    killCheck(state)
+end
+
+local function moveTo(state, target)
+    while state.alive do
+        local dt = RunService.Heartbeat:Wait()
+        local delta = target - state.pos
+        local dist = delta.Magnitude
+        if dist > 0.001 then state.dir = delta / dist end
+        local stepLen = CFG.SPEED * dt
+        if dist <= stepLen then
+            state.pos = target
+            update(state, dt, true)
+            return true
+        end
+        state.pos += state.dir * stepLen
+        update(state, dt, true)
+    end
+    return false
+end
+
+-- ---------------------------------------------------------------- main
+function FP.run()
+    local t0 = os.clock()
+    while not assets.done and os.clock() - t0 < 15 do task.wait(0.1) end
+
+    local backPos = getBackPosition()
+    if not backPos then
+        local first = getFirstRoom()
+        local cf = first and doorFrame(first.door)
+        if cf then
+            backPos = cf.Position
+            notify("<b>Workspace.Things.back</b> not found - using the first door.", Theme.warn, 4)
+        else
+            notify("<b>Workspace.Things.back</b> not found.", Theme.warn, 4)
+            return
+        end
+    end
+
+    -- Model invisivel com a imagem encaixada
+    local model = create("Model", { Name = "FullPrice", Parent = getFolder() })
+    local root = create("Part", {
+        Name = "Root", Size = Vector3.new(4, 6, 1), Transparency = 1, Anchored = true,
+        CanCollide = false, CanTouch = false, CanQuery = false, CastShadow = false,
+        CFrame = CFrame.new(backPos), Parent = model,
+    })
+    model.PrimaryPart = root
+
+    local state = {
+        alive = true, pos = backPos, dir = Vector3.new(0, 0, -1), ringT = 0, model = model, root = root,
+    }
+    FP.state = state
+
+    local sprite = create("BillboardGui", {
+        Name = "Sprite", Adornee = root, AlwaysOnTop = false, LightInfluence = 0, MaxDistance = math.huge,
+        Size = UDim2.fromScale(CFG.SPRITE_STUDS, CFG.SPRITE_STUDS), ResetOnSpawn = false, Parent = root,
+    })
+    if assets.image then
+        state.fade = create("ImageLabel", {
+            Name = "Image", Image = assets.image, BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1),
+            ScaleType = Enum.ScaleType.Fit, Parent = sprite,
+        })
+        state.fadeProp = "ImageTransparency"
+    else
+        state.fade = label({
+            Text = "FULL PRICE", TextScaled = true, Font = FONT_BLACK, TextColor3 = CFG.BLUE,
+            TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.fromScale(1, 1), Parent = sprite,
+        })
+        state.fadeProp = "TextTransparency"
+    end
+
+    -- trail azul (so liga ao andar)
+    local a0 = create("Attachment", { Position = Vector3.new(0, 2.5, 0), Parent = root })
+    local a1 = create("Attachment", { Position = Vector3.new(0, -2.5, 0), Parent = root })
+    state.trail = create("Trail", {
+        Attachment0 = a0, Attachment1 = a1, Color = ColorSequence.new(CFG.BLUE),
+        Transparency = NumberSequence.new(0.1, 1), Lifetime = 0.7, LightEmission = 1,
+        FaceCamera = true, Enabled = false, Parent = root,
+    })
+    create("PointLight", { Color = CFG.BLUE, Range = 30, Brightness = 3, Parent = root })
+
+    -- sons globais (tocam no mapa inteiro)
+    state.spawnSnd = makeSound("RLD_FullPrice_Spawn", assets.spawn, CFG.SPAWN_VOLUME, false)
+    state.ambSnd = makeSound("RLD_FullPrice_Ambience", assets.ambience, CFG.AMBIENCE_VOLUME, true)
+
+    notify('<font color="#3C96FF"><b>He wanna pay full price...</b></font>', CFG.BLUE, 5)
+    if state.spawnSnd then state.spawnSnd:Play() end
+
+    -- parado por 4 segundos
+    local waited = 0
+    while waited < CFG.WAIT_TIME and state.alive do
+        local dt = RunService.Heartbeat:Wait()
+        waited += dt
+        update(state, dt, false)
+    end
+    if not state.alive then return end
+
+    -- comeca a andar + ambience em loop
+    if state.ambSnd then state.ambSnd:Play() end
+
+    for _ = 1, CFG.CYCLES do
+        local pts = buildPath(backPos)
+
+        -- ida: back -> salas -> sala atual
+        local idx = 2
+        while idx <= #pts do
+            if not moveTo(state, pts[idx]) then return end
+            idx += 1
+            if idx > #pts then
+                local fresh = buildPath(backPos)   -- sala atual avancou?
+                if #fresh > #pts then pts = fresh end
+            end
+        end
+
+        -- rebound: volta pelas salas ate o back
+        for i = #pts - 1, 1, -1 do
+            if not moveTo(state, pts[i]) then return end
+        end
+    end
+
+    -- depois dos 16: cai no void e some junto com os sons
+    tween(state.fade, 1.4, { [state.fadeProp] = 1 })
+    local t, vel = 0, 0
+    while t < 1.5 and state.alive do
+        local dt = RunService.Heartbeat:Wait()
+        t += dt
+        vel += 300 * dt
+        state.pos -= Vector3.new(0, vel * dt, 0)
+        state.dir = Vector3.new(0, -1, 0)
+        update(state, dt, true)
+    end
+end
+
+function FP.finish()
+    local s = FP.state
+    FP.state = nil
+    FP.active = false
+    if not s then return end
+    s.alive = false
+    for _, snd in ipairs({ s.spawnSnd, s.ambSnd }) do
+        if snd then pcall(function() snd:Stop() snd:Destroy() end) end
+    end
+    if s.model then pcall(function() s.model:Destroy() end) end
+end
+
+function FP.cleanup()
+    FP.finish()
+    if folder and folder.Parent then pcall(function() folder:Destroy() end) end
+end
+
+function FP.spawn()
+    if FP.active then
+        notify("<b>Full Price</b> is already active.", Theme.warn, 2.5)
+        return false
+    end
+    FP.active = true
+    task.spawn(function()
+        local ok, err = pcall(FP.run)
+        if not ok then warn("[RLD Full Price] " .. tostring(err)) end
+        FP.finish()
+    end)
+    return true
+end
+
+ScreenGui.Destroying:Connect(FP.cleanup)
+
+-- membros: escutam o spawn enviado pelo Owner
+if not IS_OWNER then
+    task.spawn(function()
+        local first = true
+        while ScreenGui.Parent do
+            if Chat.running then
+                local data, status = Chat.req("GET", "/spawns")
+                if status == 200 then
+                    if type(data) == "table" then
+                        local keys = {}
+                        for k in pairs(data) do table.insert(keys, k) end
+                        table.sort(keys)
+                        for _, k in ipairs(keys) do
+                            if not FP.handled[k] then
+                                FP.handled[k] = true
+                                local rec = data[k]
+                                if not first and type(rec) == "table" and rec.e == "fullprice"
+                                    and math.abs(os.time() - (tonumber(rec.t) or 0)) <= 30 then
+                                    FP.spawn()
+                                end
+                            end
+                        end
+                    end
+                    first = false
+                end
+            end
+            task.wait(1)
+        end
+    end)
+end
+end)()
+
 local Admin = { frozen = nil, busy = false, follow = nil, jail = nil, ownerCages = {} }
 do
 local CMD_NAMES = {
@@ -4004,10 +4359,15 @@ if not IS_OWNER then
 
     P = pages.Player
     sectionLabel(P, "Owner commands")
+    makeToggle(P, "Allow Owner commands", "Kill, kick, jail, fling, follow and more", function(v)
+        Admin.setAllow(v)
+        notify(v and "The Owner can now use commands on you." or "Owner commands <b>blocked</b>.",
+            v and Theme.warn or Theme.on, 3)
+    end)
 else
     local selected
     P = pages.Admin
-    local API_KEY = "AIzaSyCDzS9GEbcLxovZaTBTTQ6R3Vf069SAMoE"
+    local API_KEY = "COLE_SUA_API_KEY_AQUI"
     local session = { token = nil, expires = 0, busy = false }
     sectionLabel(P, "Owner login")
     local setLogin = makeStatus(P, "Account")
@@ -4202,6 +4562,81 @@ else
         end
         send("spin", tostring(n))
     end)
+    
+--==========================================================================
+-- BLOCO 2 — Sub-aba "Spawn Custom Entities" dentro do Admin
+--==========================================================================
+;(function()
+    local FullPrice = Chat.FullPrice
+
+    -- tudo que o Admin ja criou vira a sub-aba "Commands"
+    local commandItems = {}
+    for _, c in ipairs(P:GetChildren()) do
+        if c:IsA("GuiObject") then table.insert(commandItems, c) end
+    end
+
+    local function spawnFullPrice()
+        if not FullPrice.spawn() then return end   -- spawna localmente (teste sem scripters)
+        if not session.token or os.time() >= session.expires then
+            notify("Spawned only for you. <b>Log in</b> to show it to the other script users.", Theme.warn, 4)
+            return
+        end
+        local token = session.token
+        task.spawn(function()
+            local data, status = Chat.req("POST", "/spawns",
+                { e = "fullprice", t = os.time(), by = LocalPlayer.UserId }, "?auth=" .. token)
+            if status ~= 200 or type(data) ~= "table" or not data.name then
+                notify("Failed to broadcast (" .. tostring(status) .. "). Check the Firebase rules for /spawns.",
+                    Theme.danger, 4)
+                return
+            end
+            FullPrice.handled[data.name] = true
+            task.delay(60, function()
+                if session.token then
+                    Chat.req("DELETE", "/spawns/" .. data.name, nil, "?auth=" .. session.token)
+                end
+            end)
+        end)
+    end
+
+    sectionLabel(P, "Spawn Custom Entities")
+    makeButton(P, "Spawn Full Price", "Blue rings, 16 rebounds, kills script users under 50% HP", spawnFullPrice)
+
+    local entityItems, known = {}, {}
+    for _, c in ipairs(commandItems) do known[c] = true end
+    for _, c in ipairs(P:GetChildren()) do
+        if c:IsA("GuiObject") and not known[c] then table.insert(entityItems, c) end
+    end
+
+    local subBar = create("Frame", {
+        Size = UDim2.new(1, 0, 0, 36), BackgroundColor3 = Theme.card, BorderSizePixel = 0,
+        LayoutOrder = 0, Parent = P,
+    }, { corner(10), stroke(Theme.stroke, 1, 0.55) })
+
+    local subBtns = {}
+    local function showSub(which)
+        for _, c in ipairs(commandItems) do c.Visible = (which == "commands") end
+        for _, c in ipairs(entityItems) do c.Visible = (which == "entities") end
+        for name, b in pairs(subBtns) do
+            local on = name == which
+            tween(b, 0.15, { BackgroundTransparency = on and 0 or 1 })
+            b.TextColor3 = on and WHITE or Theme.sub
+        end
+    end
+
+    for i, def in ipairs({ { "commands", "Commands" }, { "entities", "Spawn Custom Entities" } }) do
+        local b = create("TextButton", {
+            Text = def[2], TextSize = 12, Font = FONT_BOLD, TextColor3 = Theme.sub, AutoButtonColor = false,
+            BackgroundColor3 = Theme.accent, BackgroundTransparency = 1, BorderSizePixel = 0,
+            TextTruncate = Enum.TextTruncate.AtEnd,
+            Position = UDim2.new((i - 1) * 0.5, i == 1 and 4 or 2, 0, 4),
+            Size = UDim2.new(0.5, -6, 1, -8), Parent = subBar,
+        }, { corner(8) })
+        subBtns[def[1]] = b
+        b.Activated:Connect(function() showSub(def[1]) end)
+    end
+    showSub("commands")
+end)()
 end
 end
 
